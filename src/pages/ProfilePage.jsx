@@ -8,6 +8,7 @@ import { RankBadge } from '../components/RankBadge';
 import { SocialInputRow } from '../components/SocialInputRow';
 import { BACKEND_URL, SOCIAL_FIELDS, POINTS } from '../utils/constants';
 import { submitCulturePost } from '../utils/dumaApi';
+import { NEW_CULTURE_PROMPTS } from '../utils/culturePrompts';
 import { fetchWithWakeRetry } from '../utils/backendFetch';
 import { getNextRankTitle, getPointsToNextRank, getRankProgress, getRankTitle, getRankDescription, markPromptCompleted, incrementDumaPostCount, claimAvatarSlotReward, normalizeMediaVideoUrl } from '../utils/helpers';
 import { RANK_TIERS } from '../utils/constants';
@@ -283,6 +284,7 @@ export const ProfilePage = ({ userEmail, savedSets = [], rankTitle, rankScore, a
       { id: 25, text: "Splurge or save: Which product is always worth the money?" }
     ],
     Culture: [
+      ...NEW_CULTURE_PROMPTS, // newest questions first (shared with /culture)
       // Restaurants & bars
       { id: "culture-1", text: "What's the best restaurant or local hidden gem you've eaten at recently? What should we order?" },
       { id: "culture-2", text: "Share your top bar or cocktail lounge recommendation. What's the go-to drink there?" },

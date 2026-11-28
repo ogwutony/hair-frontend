@@ -8,6 +8,7 @@ import { StarRatingPicker } from '../components/StarRating';
 import { RankBadge } from '../components/RankBadge';
 import { BACKEND_URL, POINTS } from '../utils/constants';
 import { submitCulturePost } from '../utils/dumaApi';
+import { NEW_CULTURE_PROMPTS } from '../utils/culturePrompts';
 import { markPromptCompleted, incrementDumaPostCount, safeSocialUrl, normalizeMediaVideoUrl } from '../utils/helpers';
 import { styles } from '../utils/styles';
 import { FocusPicker, focusButtonStyle } from '../components/FocusPicker';
@@ -17,6 +18,7 @@ export const CultureLabPage = ({ addDumaItem, userEmail, rankTitle, rankScore, a
   const navigate = useNavigate();
   const isMobile = useIsMobile();
   const prompts = [
+    ...NEW_CULTURE_PROMPTS, // newest questions first
     { id: 1, text: "What's the best restaurant or local hidden gem you've eaten at recently? What should we order?" },
     { id: 2, text: "Share your top bar or cocktail lounge recommendation. What's the go-to drink there?" },
     { id: 3, text: "What is your absolute favorite brunch spot, and what makes it a must-visit?" },
@@ -239,7 +241,7 @@ export const CultureLabPage = ({ addDumaItem, userEmail, rankTitle, rankScore, a
         <div style={{ maxHeight: '180px', overflowY: 'auto', border: '1px solid #e0e0e0', borderRadius: '8px', padding: '8px', marginBottom: '20px', backgroundColor: '#fafafa' }}>
           {prompts.map((prompt, idx) => (
             <div key={prompt.id} onClick={() => setSelectedPromptIndex(selectedPromptIndex === idx ? null : idx)} style={{ padding: '10px 12px', borderRadius: '6px', border: selectedPromptIndex === idx ? '2px solid #222' : '1px solid #e0e0e0', backgroundColor: '#fff', cursor: 'pointer', marginBottom: '6px', fontSize: '12px', color: '#333' }}>
-              {prompt.id}. {prompt.text}
+              {idx + 1}. {prompt.text}
             </div>
           ))}
         </div>

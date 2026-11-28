@@ -8,6 +8,12 @@ const {
   publicPerspectives, authorName, itemDate,
 } = require('./_lib/site');
 
+// Title / description / headings / JSON-LD for /duma/:id, shared with the React
+// page so the server HTML matches what the app renders. It's an ES module, so
+// it's loaded with import() (the literal path lets Vercel bundle it).
+let perspectiveSeoModule;
+const loadPerspectiveSeo = () => (perspectiveSeoModule ||= import('../src/utils/perspectiveSeo.mjs'));
+
 const DEFAULT_DESC = 'Shop multicultural hair care and skincare from The Majorities. Discover shampoos, conditioners, hair oil, facial care, and travel-size routine bundles.';
 
 // Members-only or utility screens: served normally, but kept out of search
@@ -60,26 +66,20 @@ async function perspectivePage(id) {
   if (!items) return { title: 'Perspective | The Majorities', description: DEFAULT_DESC, canonical: `/duma/${id}`, html: wrap('<p>Loading perspective…</p><p><a href="/duma">Browse the Duma</a></p>'), ttl: 60 };
   const item = publicPerspectives(items).find(i => itemId(i) === id);
   if (!item) return { status: 404, noindex: true, title: 'Perspective not found | The Majorities', description: DEFAULT_DESC, html: wrap('<h1>This perspective isn’t available</h1><p><a href="/duma">Browse the Duma</a></p>'), ttl: 60 };
-  const title = item.prompt || 'A perspective from The Majorities';
-  const text = item.response || item.reason || item.desc || '';
-  const d = itemDate(item);
-  const created = item.createdAt ? new Date(item.createdAt) : d;
-  const ld = {
-    '@context': 'https://schema.org', '@type': 'Article', headline: clip(title, 110), articleBody: clip(text, 5000),
-    author: { '@type': 'Person', name: authorName(item) },
-    publisher: { '@id': `${SITE}/#organization` }, mainEntityOfPage: `${SITE}/duma/${id}`,
-    ...(created && !Number.isNaN(created.getTime()) ? { datePublished: created.toISOString() } : {}),
-    ...(d ? { dateModified: d.toISOString() } : {}),
-  };
+  const seo = (await loadPerspectiveSeo()).perspectiveSeo(item, id);
+  const created = item.createdAt ? new Date(item.createdAt) : itemDate(item);
+  const hasDate = created && !Number.isNaN(created.getTime());
+  const subtitle = seo.subtitle ? `<h2 style="font-size:18px;line-height:1.4;color:#555;font-weight:500;margin:0 0 10px">${esc(seo.subtitle)}</h2>` : '';
   const body = `<p style="font-size:13px"><a href="/duma">← The Duma</a></p>
-<article><h1 style="font-size:28px;line-height:1.3">${esc(title)}</h1>
-<p style="color:#888;font-size:13px">By ${esc(authorName(item))}${created && !Number.isNaN(created.getTime()) ? ` · <time datetime="${created.toISOString()}">${created.toISOString().slice(0, 10)}</time>` : ''}${item.location ? ` · ${esc(item.location)}` : ''}</p>
-<div style="font-size:17px;line-height:1.75;white-space:pre-wrap">${esc(text)}</div></article>
+<article><h1 style="font-size:28px;line-height:1.3">${esc(seo.heading)}</h1>${subtitle}
+<p style="color:#888;font-size:13px">By ${esc(authorName(item))}${hasDate ? ` · <time datetime="${created.toISOString()}">${created.toISOString().slice(0, 10)}</time>` : ''}${item.location ? ` · ${esc(item.location)}` : ''}</p>
+<div style="font-size:17px;line-height:1.75;white-space:pre-wrap">${esc(seo.text)}</div></article>
 <p><a href="/signup">Join The Majorities</a> to vote on perspectives and share your own.</p>`;
   return {
-    title: `${clip(title, 60)} | The Majorities`, description: clip(text, 155) || DEFAULT_DESC, canonical: `/duma/${id}`,
+    title: seo.title, description: seo.description || DEFAULT_DESC, canonical: `/duma/${id}`,
     ogType: 'article', html: wrap(body).replace('max-width:1100px', 'max-width:760px'),
-    extraHead: `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>`, ttl: 300,
+    // data-rh lets react-helmet-async take this tag over on load instead of adding a duplicate
+    extraHead: `<script data-rh="true" type="application/ld+json">${seo.jsonLd}</script>`, ttl: 300,
   };
 }
 

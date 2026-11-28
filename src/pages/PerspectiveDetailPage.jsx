@@ -10,11 +10,7 @@ import { AddressLink } from '../components/AddressLink';
 import { BACKEND_URL } from '../utils/constants';
 import { getRankTitle, normalizeMediaVideoUrl } from '../utils/helpers';
 import { isVideoMediaUrl, stripFocus } from '../utils/mediaFocus';
-
-const clip = (text, max) => {
-  const t = String(text || '').replace(/\s+/g, ' ').trim();
-  return t.length > max ? `${t.slice(0, max - 1).trimEnd()}…` : t;
-};
+import { clip, perspectiveSeo } from '../utils/perspectiveSeo.mjs';
 
 export const PerspectiveDetailPage = ({ authToken }) => {
   const { id } = useParams();
@@ -49,9 +45,10 @@ export const PerspectiveDetailPage = ({ authToken }) => {
     );
   }
 
-  const title = item.prompt || 'A perspective from The Majorities';
-  const body = item.response || item.reason || item.desc || '';
-  const canonical = `https://themajorities.com/duma/${id}`;
+  // Same title / description / headings / JSON-LD as the server render (api/render.js)
+  const seo = perspectiveSeo(item, id);
+  const { title, description, canonical } = seo;
+  const body = seo.text;
   const media = Array.isArray(item.mediaUrls) && item.mediaUrls.length > 0
     ? item.mediaUrls
     : item.mediaUrl ? [item.mediaUrl] : item.videoUrl ? [item.videoUrl] : [];
@@ -60,16 +57,22 @@ export const PerspectiveDetailPage = ({ authToken }) => {
   return (
     <article style={wrap}>
       <Helmet>
-        <title>{`${clip(title, 60)} | The Majorities`}</title>
-        <meta name="description" content={clip(body, 155)} />
+        <title>{title}</title>
+        <meta name="description" content={description} />
         <link rel="canonical" href={canonical} />
         <meta property="og:type" content="article" />
         <meta property="og:url" content={canonical} />
-        <meta property="og:title" content={clip(title, 90)} />
-        <meta property="og:description" content={clip(body, 155)} />
+        <meta property="og:title" content={title} />
+        <meta property="og:description" content={description} />
+        <meta name="twitter:title" content={title} />
+        <meta name="twitter:description" content={description} />
+        <script type="application/ld+json">{seo.jsonLd}</script>
       </Helmet>
       <p style={{ fontSize: '13px', marginTop: 0 }}><Link to="/duma" style={{ color: '#1f4f99' }}>← The Duma</Link></p>
-      <h1 style={{ fontSize: '28px', lineHeight: 1.3, margin: '14px 0 10px' }}>{title}</h1>
+      <h1 style={{ fontSize: '28px', lineHeight: 1.3, margin: '14px 0 10px' }}>{seo.heading}</h1>
+      {seo.subtitle && (
+        <h2 style={{ fontSize: '18px', lineHeight: 1.4, color: '#555', fontWeight: 500, margin: '0 0 10px' }}>{seo.subtitle}</h2>
+      )}
       {posted && !Number.isNaN(posted.getTime()) && (
         <p style={{ color: '#888', fontSize: '13px', margin: '0 0 12px' }}>
           <time dateTime={posted.toISOString()}>{posted.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}</time>
@@ -93,7 +96,7 @@ export const PerspectiveDetailPage = ({ authToken }) => {
             const isVideo = isVideoMediaUrl(url) || /\.hevc$/i.test(stripFocus(url));
             return isVideo
               ? <video key={idx} src={normalizeMediaVideoUrl(url)} controls playsInline preload="metadata" style={{ width: '100%', borderRadius: '12px', background: '#000' }} />
-              : <img key={idx} src={stripFocus(url)} alt={`${clip(title, 60)} — attachment ${idx + 1}`} style={{ width: '100%', borderRadius: '12px' }} />;
+              : <img key={idx} src={stripFocus(url)} alt={`${clip(seo.heading, 60)} — attachment ${idx + 1}`} style={{ width: '100%', borderRadius: '12px' }} />;
           })}
         </div>
       )}

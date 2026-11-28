@@ -46,7 +46,7 @@
   ],
   "functions": {
     "api/render.js": {
-      "includeFiles": "build/{app-shell.html,_prerender/*.json}",
+      "includeFiles": "{build/{app-shell.html,_prerender/*.json},src/utils/perspectiveSeo.mjs}",
       "maxDuration": 10
     },
     "api/sitemap.js": {

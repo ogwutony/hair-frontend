@@ -6,9 +6,17 @@ import App from './App';
 import reportWebVitals from './reportWebVitals';
 import { initPixels } from './utils/pixels';
 
-const GOOGLE_TAG_ID = process.env.REACT_APP_GOOGLE_TAG_ID?.trim();
+// Google tag (gtag.js): GA4 + Google Ads. GTM-MX73VFJ7 in public/index.html
+// is a separate Tag Manager container and is left untouched.
+// Extra IDs can be added at build time via REACT_APP_GOOGLE_TAG_ID (single)
+// or REACT_APP_GOOGLE_TAG_IDS (comma-separated) in Vercel env vars.
+const DEFAULT_GOOGLE_TAG_IDS = ['G-L8CGJM8J4P', 'AW-18546161324'];
+const envGoogleTagIds = [process.env.REACT_APP_GOOGLE_TAG_ID, process.env.REACT_APP_GOOGLE_TAG_IDS]
+  .filter(Boolean)
+  .flatMap((value) => value.split(',').map((id) => id.trim()).filter(Boolean));
+const GOOGLE_TAG_IDS = [...new Set([...DEFAULT_GOOGLE_TAG_IDS, ...envGoogleTagIds])];
 
-if (GOOGLE_TAG_ID) {
+if (GOOGLE_TAG_IDS.length) {
   window.dataLayer = window.dataLayer || [];
   window.gtag = function gtag() {
     window.dataLayer.push(arguments);
@@ -16,13 +24,15 @@ if (GOOGLE_TAG_ID) {
 
   const googleTagScript = document.createElement('script');
   googleTagScript.async = true;
-  googleTagScript.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(GOOGLE_TAG_ID)}`;
+  googleTagScript.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(GOOGLE_TAG_IDS[0])}`;
   document.head.prepend(googleTagScript);
 
   window.gtag('js', new Date());
-  window.gtag('config', GOOGLE_TAG_ID, {
-    // Keep one session across the site and Shopify checkout
-    linker: { domains: ['themajorities.com', 'c0bqfe-z2.myshopify.com'], decorate_forms: true },
+  GOOGLE_TAG_IDS.forEach((tagId) => {
+    window.gtag('config', tagId, {
+      // Keep one session across the site and Shopify checkout
+      linker: { domains: ['themajorities.com', 'c0bqfe-z2.myshopify.com'], decorate_forms: true },
+    });
   });
 }
 
@@ -41,3 +51,4 @@ root.render(
 // to log results (for example: reportWebVitals(console.log))
 // or send to an analytics endpoint. Learn more: https://bit.ly/CRA-vitals
 reportWebVitals();
+

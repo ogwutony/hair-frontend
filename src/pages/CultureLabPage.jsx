@@ -4,6 +4,7 @@ import { useIsMobile } from '../utils/useIsMobile';
 import { useNavigate } from 'react-router-dom';
 import { CredentialHeader } from '../components/CredentialHeader';
 import { LocationAutocomplete } from '../components/LocationAutocomplete';
+import { StarRatingPicker } from '../components/StarRating';
 import { RankBadge } from '../components/RankBadge';
 import { BACKEND_URL, POINTS } from '../utils/constants';
 import { submitCulturePost } from '../utils/dumaApi';
@@ -34,6 +35,7 @@ export const CultureLabPage = ({ addDumaItem, userEmail, rankTitle, rankScore, a
   ];
   const [response, setResponse] = useState("");
   const [postLocation, setPostLocation] = useState("");
+  const [rating, setRating] = useState(null); // optional 1–5 stars, only sent with a location
   const [displayName, setDisplayName] = useState("");
   const [submitted, setSubmitted] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
@@ -141,6 +143,7 @@ export const CultureLabPage = ({ addDumaItem, userEmail, rankTitle, rankScore, a
         response: response,
         category: "Culture",
         location: postLocation,
+        rating: postLocation.trim() ? rating : null,
         mediaUrls: uploadedMediaUrls,
         submitterAvatarSlots: userAvatarSlots
       });
@@ -229,6 +232,7 @@ export const CultureLabPage = ({ addDumaItem, userEmail, rankTitle, rankScore, a
         )}
         <label style={{ fontSize: '12px', fontWeight: '700', display: 'block', marginTop: '20px', marginBottom: '8px' }}>Location (Optional)</label>
         <LocationAutocomplete allowCurrentLocation value={postLocation} onChange={setPostLocation} placeholder="Tag a location..." style={{ padding: '12px', borderRadius: '8px', border: '1px solid #ddd', marginBottom: '16px' }} />
+        {postLocation.trim() && <StarRatingPicker id="culture-rating" label="Rate this place (optional)" value={rating} onChange={setRating} />}
         <h3 style={{ marginTop: '24px', marginBottom: '12px' }}>Your Response</h3>
         <textarea required placeholder="Type your response here..." style={{ ...styles.input, height: '140px' }} value={response} onChange={(e) => setResponse(e.target.value)} />
         <label style={{ fontSize: '12px', fontWeight: '700', display: 'block', marginTop: '16px', marginBottom: '8px' }}>ANSWER PROMPTS FOR POINTS</label>

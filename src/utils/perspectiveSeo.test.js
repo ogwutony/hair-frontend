@@ -1,4 +1,4 @@
-import { parseVenueLocation, perspectiveSeo } from './perspectiveSeo.mjs';
+import { normalizeRating, parseVenueLocation, perspectiveSeo } from './perspectiveSeo.mjs';
 
 describe('parseVenueLocation', () => {
   test.each([
@@ -74,5 +74,42 @@ describe('perspectiveSeo', () => {
   test('JSON-LD is safe inside a <script> tag', () => {
     const seo = perspectiveSeo({ ...base, response: '</script><script>alert(1)</script>', location: 'Bar W, 2926 Maple Ave, Dallas, TX 75201, USA' }, base._id);
     expect(seo.jsonLd).not.toContain('<');
+  });
+});
+
+describe('star ratings', () => {
+  const venuePost = {
+    _id: 'b'.repeat(24),
+    prompt: "Share your top bar or cocktail lounge recommendation. What's the go-to drink there?",
+    response: 'Espresso martinis all night.',
+    submittedBy: 'someone@example.com',
+    createdAt: '2026-11-01T12:00:00.000Z',
+    location: 'Bar W, 2926 Maple Ave, Dallas, TX 75201, USA',
+  };
+
+  test('normalizeRating keeps whole numbers 1–5 and drops everything else', () => {
+    expect([1, 2, 3, 4, 5, '4'].map(normalizeRating)).toEqual([1, 2, 3, 4, 5, 4]);
+    for (const v of [null, undefined, '', 0, 6, -1, 3.5, '3.5', 'five', NaN, true, {}]) expect(normalizeRating(v)).toBeNull();
+  });
+
+  test('a rated venue review includes reviewRating', () => {
+    const seo = perspectiveSeo({ ...venuePost, rating: 4 }, venuePost._id);
+    expect(seo.rating).toBe(4);
+    expect(JSON.parse(seo.jsonLd).reviewRating).toEqual({ '@type': 'Rating', ratingValue: 4, bestRating: 5, worstRating: 1 });
+  });
+
+  test.each([null, undefined, 0, 7, 2.5, 'great'])('an unrated venue review (rating %p) omits reviewRating', (rating) => {
+    const seo = perspectiveSeo({ ...venuePost, rating }, venuePost._id);
+    const ld = JSON.parse(seo.jsonLd);
+    expect(seo.rating).toBeNull();
+    expect(ld['@type']).toBe('Review');
+    expect(ld).not.toHaveProperty('reviewRating');
+    expect(ld.itemReviewed.name).toBe('Bar W');
+  });
+
+  test('a rating on a post without a venue never adds reviewRating to the Article schema', () => {
+    const ld = JSON.parse(perspectiveSeo({ ...venuePost, location: 'Dallas, TX, USA', rating: 5 }, venuePost._id).jsonLd);
+    expect(ld['@type']).toBe('Article');
+    expect(ld).not.toHaveProperty('reviewRating');
   });
 });

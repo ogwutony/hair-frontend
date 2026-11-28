@@ -11,6 +11,7 @@ import { getRankTitle, normalizeMediaVideoUrl } from '../utils/helpers';
 import { styles } from '../utils/styles';
 import { ContentActions } from '../components/ContentActions';
 import { AddressLink } from '../components/AddressLink';
+import { StarRatingDisplay } from '../components/StarRating';
 import { EditDumaPostModal } from '../components/EditDumaPostModal';
 import { ImageLightbox, sizedImageUrl } from '../components/ImageLightbox';
 import { useModeration } from '../utils/moderation';
@@ -749,6 +750,7 @@ profileLink={`/perspectives?person=${encodeURIComponent(item.submittedBy)}`}
 <AddressLink address={item.location} showPin />
 </div>
 )}
+<StarRatingDisplay rating={item.rating} style={{ marginLeft: '8px', marginBottom: '10px', verticalAlign: 'middle' }} />
 
 {isCreatorApplication(item) ? (
 <>
@@ -838,6 +840,7 @@ recommendationItems.map(item => (
 <AddressLink address={item.location} showPin />
 </div>
 )}
+<StarRatingDisplay rating={item.rating} style={{ marginLeft: '8px', marginBottom: '10px', verticalAlign: 'middle' }} />
 <h3 style={{ marginTop: '8px', marginBottom: '6px' }}>{item.name || item.product}{(item.brand || item.company) ? ` by ${item.brand || item.company}` : ''}</h3>
 {getRecommendationImage(item) && (
 <img
@@ -903,6 +906,7 @@ partnerItems.map(item => (
 <AddressLink address={item.location} showPin />
 </div>
 )}
+<StarRatingDisplay rating={item.rating} style={{ marginLeft: '8px', marginBottom: '10px', verticalAlign: 'middle' }} />
 
 <h3 style={{ marginTop: '12px', marginBottom: '12px' }}>{partnerCategoryLabel(item.desc || item.partnerCategory) || item.productType} - {item.company}</h3>
 

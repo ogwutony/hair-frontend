@@ -11,6 +11,7 @@ import { focusPosition, getFocus, isVideoMediaUrl, stripFocus } from '../utils/m
 import { styles } from '../utils/styles';
 import { ContentActions } from '../components/ContentActions';
 import { AddressLink } from '../components/AddressLink';
+import { StarRatingDisplay } from '../components/StarRating';
 import { GuestSubmissionPrompt } from '../components/GuestSubmissionPrompt';
 import { Helmet } from 'react-helmet-async';
 import { useModeration } from '../utils/moderation';
@@ -365,6 +366,7 @@ export const PerspectivesPage = ({ items, authToken, userEmail, rankTitle, rankS
                   <AddressLink address={item.location} showPin />
                 </div>
               )}
+              <StarRatingDisplay rating={item.rating} style={{ marginLeft: '8px', marginBottom: '10px', verticalAlign: 'middle' }} />
               <h4 style={{ marginTop: '12px', marginBottom: '8px', color: '#555' }}>Prompt: "{item.prompt || 'What makes a person beautiful?'}"</h4>
               <p style={{ color: '#222', fontSize: '14px', lineHeight: '1.6' }}>{item.response || item.reason || item.desc}</p>
               {/^[a-f0-9]{24}$/i.test(String(item._id || item.id || '')) && (

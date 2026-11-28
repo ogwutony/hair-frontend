@@ -7,6 +7,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { BACKEND_URL } from '../utils/constants';
 import { FocusPicker, focusButtonStyle } from './FocusPicker';
+import { StarRatingPicker } from './StarRating';
+import { normalizeRating } from '../utils/perspectiveSeo.mjs';
 import { focusPosition, getFocus, isVideoMediaUrl, stripFocus, withFocus } from '../utils/mediaFocus';
 
 const MAX_MEDIA = 6;
@@ -29,6 +31,7 @@ export function EditDumaPostModal({ item, authToken, onClose, onSaved }) {
   const [brand, setBrand] = useState('');
   const [webLink, setWebLink] = useState('');
   const [reason, setReason] = useState('');
+  const [rating, setRating] = useState(null);
   const [existingMedia, setExistingMedia] = useState([]);
   const [newFiles, setNewFiles] = useState([]); // { file, preview, focus }
   // Photo whose focus is being chosen: { kind: 'existing', url } or { kind: 'new', index }
@@ -44,6 +47,7 @@ export function EditDumaPostModal({ item, authToken, onClose, onSaved }) {
     setBrand(item.brand || item.company || '');
     setWebLink(item.webLink || '');
     setReason(item.reason || '');
+    setRating(normalizeRating(item.rating));
     setExistingMedia(Array.isArray(item.mediaUrls) ? item.mediaUrls.filter(isHttpUrl) : []);
     setNewFiles([]);
     setError('');
@@ -68,6 +72,8 @@ export function EditDumaPostModal({ item, authToken, onClose, onSaved }) {
   if (!item) return null;
 
   const mediaCount = existingMedia.length + newFiles.length;
+  // Ratings are for reviews of a place, so only posts tagged with a location get the picker
+  const canRate = !rec && !mediaOnly && Boolean(String(item.location || '').trim());
 
   const addFiles = (e) => {
     const files = Array.from(e.target.files || []).slice(0, MAX_MEDIA - mediaCount);
@@ -102,6 +108,7 @@ export function EditDumaPostModal({ item, authToken, onClose, onSaved }) {
     } else {
       if (!response.trim()) { setError('Please write something for your post.'); return; }
       body = { prompt: prompt.trim(), response: response.trim(), mediaUrls: existingMedia };
+      if (canRate) body.rating = rating;
     }
 
     setSaving(true);
@@ -158,6 +165,7 @@ export function EditDumaPostModal({ item, authToken, onClose, onSaved }) {
                 <input id="edit-prompt" style={input} value={prompt} onChange={(e) => setPrompt(e.target.value)} />
                 <label style={label} htmlFor="edit-response">Your post</label>
                 <textarea id="edit-response" style={{ ...input, minHeight: '140px' }} value={response} onChange={(e) => setResponse(e.target.value)} />
+                {canRate && <StarRatingPicker id="edit-rating" label="Rate this place (optional)" value={rating} onChange={setRating} />}
               </>
             )}
 

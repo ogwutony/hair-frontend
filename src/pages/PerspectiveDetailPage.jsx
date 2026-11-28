@@ -7,6 +7,7 @@ import { Helmet } from 'react-helmet-async';
 import { CredentialHeader } from '../components/CredentialHeader';
 import { GuestSubmissionPrompt } from '../components/GuestSubmissionPrompt';
 import { AddressLink } from '../components/AddressLink';
+import { StarRatingDisplay } from '../components/StarRating';
 import { BACKEND_URL } from '../utils/constants';
 import { getRankTitle, normalizeMediaVideoUrl } from '../utils/helpers';
 import { isVideoMediaUrl, stripFocus } from '../utils/mediaFocus';
@@ -73,6 +74,7 @@ export const PerspectiveDetailPage = ({ authToken }) => {
       {seo.subtitle && (
         <h2 style={{ fontSize: '18px', lineHeight: 1.4, color: '#555', fontWeight: 500, margin: '0 0 10px' }}>{seo.subtitle}</h2>
       )}
+      {seo.rating && <StarRatingDisplay rating={seo.rating} size={18} style={{ margin: '0 0 12px' }} />}
       {posted && !Number.isNaN(posted.getTime()) && (
         <p style={{ color: '#888', fontSize: '13px', margin: '0 0 12px' }}>
           <time dateTime={posted.toISOString()}>{posted.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}</time>

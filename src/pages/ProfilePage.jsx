@@ -3,10 +3,12 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useIsMobile } from '../utils/useIsMobile';
 import { Link, useNavigate } from 'react-router-dom';
 import { LocationAutocomplete } from '../components/LocationAutocomplete';
+import { StarRatingPicker } from '../components/StarRating';
 import { RankBadge } from '../components/RankBadge';
 import { SocialInputRow } from '../components/SocialInputRow';
 import { BACKEND_URL, SOCIAL_FIELDS, POINTS } from '../utils/constants';
 import { submitCulturePost } from '../utils/dumaApi';
+import { NEW_CULTURE_PROMPTS } from '../utils/culturePrompts';
 import { fetchWithWakeRetry } from '../utils/backendFetch';
 import { getNextRankTitle, getPointsToNextRank, getRankProgress, getRankTitle, getRankDescription, markPromptCompleted, incrementDumaPostCount, claimAvatarSlotReward, normalizeMediaVideoUrl } from '../utils/helpers';
 import { RANK_TIERS } from '../utils/constants';
@@ -242,6 +244,7 @@ export const ProfilePage = ({ userEmail, savedSets = [], rankTitle, rankScore, a
   // --- Post About Anything States ---
   const [postDescription, setCultureResponse] = useState("");
   const [postLocation, setPostLocation] = useState("");
+  const [postRating, setPostRating] = useState(null); // optional 1–5 stars, only sent with a location
   const [dumaSlots, setDumaSlots] = useState(Array(6).fill(null)); 
   const [selectedPromptIndex, setSelectedPromptIndex] = useState(null);
   const [postSubmitStatus, setCultureSubmitStatus] = useState("idle");
@@ -281,6 +284,7 @@ export const ProfilePage = ({ userEmail, savedSets = [], rankTitle, rankScore, a
       { id: 25, text: "Splurge or save: Which product is always worth the money?" }
     ],
     Culture: [
+      ...NEW_CULTURE_PROMPTS, // newest questions first (shared with /culture)
       // Restaurants & bars
       { id: "culture-1", text: "What's the best restaurant or local hidden gem you've eaten at recently? What should we order?" },
       { id: "culture-2", text: "Share your top bar or cocktail lounge recommendation. What's the go-to drink there?" },
@@ -529,6 +533,7 @@ export const ProfilePage = ({ userEmail, savedSets = [], rankTitle, rankScore, a
         response: postDescription,
         category: "Culture",
         location: postLocation,
+        rating: postLocation.trim() ? postRating : null,
         mediaUrls: uploadedMediaUrls
       });
 
@@ -552,6 +557,7 @@ export const ProfilePage = ({ userEmail, savedSets = [], rankTitle, rankScore, a
       setCultureSubmitStatus("saved");
       setDumaSlots(Array(6).fill(null));
       setCultureResponse("");
+      setPostRating(null);
       setSelectedPromptIndex(null);
       navigate("/duma");
     } catch (err) {
@@ -967,6 +973,7 @@ export const ProfilePage = ({ userEmail, savedSets = [], rankTitle, rankScore, a
 
           <label style={{ fontSize: '12px', fontWeight: '700', display: 'block', marginTop: '20px', marginBottom: '8px' }}>Location (Optional)</label>
           <LocationAutocomplete allowCurrentLocation value={postLocation} onChange={setPostLocation} placeholder="Tag a location for this post..." style={{ padding: '12px', borderRadius: '8px', border: '1px solid #ddd', marginBottom: '16px' }} />
+          {postLocation.trim() && <StarRatingPicker id="profile-post-rating" label="Rate this place (optional)" value={postRating} onChange={setPostRating} />}
 
           <label style={{ fontSize: '12px', fontWeight: '700', display: 'block', marginTop: '16px', marginBottom: '8px' }}>Write a description *</label>
           <textarea

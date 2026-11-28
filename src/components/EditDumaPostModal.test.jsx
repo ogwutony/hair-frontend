@@ -41,3 +41,34 @@ test('a creator application only edits its photos', async () => {
   await waitFor(() => expect(global.fetch).toHaveBeenCalled());
   expect(savedBody()).toEqual({ mediaUrls: [PHOTO] });
 });
+
+test('a post with a location can change or clear its star rating', async () => {
+  global.fetch = jest.fn(async () => ({ ok: true, status: 200, json: async () => ({}) }));
+  const onSaved = jest.fn();
+  const item = { _id: 'cccccccccccccccccccccccc', type: 'Culture', prompt: 'Prompt', response: 'Text', location: 'Bar W, 2926 Maple Ave, Dallas, TX 75201, USA', rating: 3 };
+  const { unmount } = render(<EditDumaPostModal item={item} authToken="t" onClose={() => {}} onSaved={onSaved} />);
+  expect(screen.getByRole('radio', { name: '3 stars' })).toHaveAttribute('aria-checked', 'true');
+  fireEvent.click(screen.getByRole('radio', { name: '5 stars' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(onSaved).toHaveBeenCalled());
+  expect(savedBody().rating).toBe(5);
+  unmount();
+
+  global.fetch.mockClear();
+  render(<EditDumaPostModal item={item} authToken="t" onClose={() => {}} onSaved={onSaved} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Clear rating' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(global.fetch).toHaveBeenCalled());
+  expect(savedBody().rating).toBeNull();
+});
+
+test('a post without a location has no star picker and sends no rating', async () => {
+  global.fetch = jest.fn(async () => ({ ok: true, status: 200, json: async () => ({}) }));
+  const onSaved = jest.fn();
+  const item = { _id: 'dddddddddddddddddddddddd', type: 'Culture', prompt: 'Prompt', response: 'Text' };
+  render(<EditDumaPostModal item={item} authToken="t" onClose={() => {}} onSaved={onSaved} />);
+  expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(onSaved).toHaveBeenCalled());
+  expect(savedBody()).not.toHaveProperty('rating');
+});

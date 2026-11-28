@@ -20,21 +20,30 @@ const DEFAULT_DESC = 'Shop multicultural hair care and skincare from The Majorit
 const NOINDEX = [/^\/login$/, /^\/signup$/, /^\/forgot-password$/, /^\/reset-password\//, /^\/profile$/, /^\/messages$/, /^\/culture$/,
   /^\/orders$/, /^\/admin(\/|$)/, /^\/auth\//, /^\/oauth\//, /^\/model$/, /^\/wholesale$/];
 
+// Visible star rating (1–5) for a rated post; '' when unrated
+const starsHtml = (rating, size = 14) => (rating
+  ? `<span style="display:inline-flex;align-items:center;gap:6px"><span role="img" aria-label="Rated ${rating} out of 5" style="font-size:${size}px;letter-spacing:1px">${
+    [1, 2, 3, 4, 5].map(n => `<span aria-hidden="true" style="color:${n <= rating ? '#f5a623' : '#d0d0d0'}">★</span>`).join('')
+  }</span><span aria-hidden="true" style="font-size:${Math.max(11, size - 2)}px;font-weight:600;color:#555">${rating}/5</span></span>`
+  : '');
+
 const wrap = (inner) => `<div style="max-width:1100px;margin:0 auto;padding:40px 20px;font-family:Inter,-apple-system,sans-serif;color:#222;line-height:1.6">${inner}</div>`;
 
-function perspectiveCard(item) {
+function perspectiveCard(item, normalizeRating) {
+  const stars = starsHtml(normalizeRating(item.rating), 13);
   const id = itemId(item);
   const d = itemDate(item);
   return `<article style="border:1px solid #eee;border-radius:24px;padding:24px;margin-bottom:20px">
 <h3 style="margin:0 0 6px;color:#555"><a href="/duma/${esc(id)}" style="color:inherit">${esc(item.prompt || 'A perspective from The Majorities')}</a></h3>
 <p style="margin:0 0 8px;font-size:13px;color:#888">By ${esc(authorName(item))}${d ? ` · <time datetime="${d.toISOString()}">${d.toISOString().slice(0, 10)}</time>` : ''}${item.location ? ` · ${esc(item.location)}` : ''}</p>
-<p style="margin:0">${esc(clip(item.response || item.reason || item.desc, 600))}</p>
+${stars ? `<p style="margin:0 0 8px">${stars}</p>` : ''}<p style="margin:0">${esc(clip(item.response || item.reason || item.desc, 600))}</p>
 </article>`;
 }
 
 async function dumaPage({ perspectivesOnly }) {
   const items = await fetchDuma();
   const perspectives = publicPerspectives(items).slice(0, 60);
+  const { normalizeRating } = await loadPerspectiveSeo();
   // Economics (recommendations, partners, influencers, marketplace) is members-only, so only Culture is pre-rendered
   const recs = [];
   const heading = perspectivesOnly ? 'Perspectives' : "The Majorities' Duma";
@@ -43,7 +52,7 @@ async function dumaPage({ perspectivesOnly }) {
     : 'Community recommendations, partnerships, and cultural contributions — vote to shape The Majorities.';
   let body = `<h1 style="font-size:1.5em;margin-bottom:6px">${heading}</h1><p style="color:#666">${intro}</p>`;
   body += perspectives.length
-    ? `<section><h2 style="font-size:1.2em">Latest perspectives</h2>${perspectives.map(perspectiveCard).join('')}</section>`
+    ? `<section><h2 style="font-size:1.2em">Latest perspectives</h2>${perspectives.map(i => perspectiveCard(i, normalizeRating)).join('')}</section>`
     : '<p>Perspectives from our community are loading. <a href="/about">Learn about The Majorities</a>.</p>';
   if (recs.length) {
     body += `<section><h2 style="font-size:1.2em">Community product recommendations</h2><ul>${recs.map(r =>
@@ -71,7 +80,7 @@ async function perspectivePage(id) {
   const hasDate = created && !Number.isNaN(created.getTime());
   const subtitle = seo.subtitle ? `<h2 style="font-size:18px;line-height:1.4;color:#555;font-weight:500;margin:0 0 10px">${esc(seo.subtitle)}</h2>` : '';
   const body = `<p style="font-size:13px"><a href="/duma">← The Duma</a></p>
-<article><h1 style="font-size:28px;line-height:1.3">${esc(seo.heading)}</h1>${subtitle}
+<article><h1 style="font-size:28px;line-height:1.3">${esc(seo.heading)}</h1>${subtitle}${seo.rating ? `<p style="margin:0 0 12px">${starsHtml(seo.rating, 18)}</p>` : ''}
 <p style="color:#888;font-size:13px">By ${esc(authorName(item))}${hasDate ? ` · <time datetime="${created.toISOString()}">${created.toISOString().slice(0, 10)}</time>` : ''}${item.location ? ` · ${esc(item.location)}` : ''}</p>
 <div style="font-size:17px;line-height:1.75;white-space:pre-wrap">${esc(seo.text)}</div></article>
 <p><a href="/signup">Join The Majorities</a> to vote on perspectives and share your own.</p>`;

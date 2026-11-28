@@ -14,6 +14,13 @@ export const clip = (text, max) => {
   return t.length > max ? `${t.slice(0, max - 1).trimEnd()}…` : t;
 };
 
+// Optional 1–5 star rating on a post. Returns the integer, or null when the
+// post isn't rated or the value is anything else (0, 6, 3.5, "abc"…).
+export const normalizeRating = (value) => {
+  const n = typeof value === 'string' && /^\s*\d+\s*$/.test(value) ? Number(value) : value;
+  return typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= 5 ? n : null;
+};
+
 const US_STATES = {
   alabama: 'AL', alaska: 'AK', arizona: 'AZ', arkansas: 'AR', california: 'CA', colorado: 'CO',
   connecticut: 'CT', delaware: 'DE', 'district of columbia': 'DC', florida: 'FL', georgia: 'GA',
@@ -119,6 +126,7 @@ export function perspectiveSeo(item, id) {
   const text = item.response || item.reason || item.desc || '';
   const place = parseVenueLocation(item.location);
   const venue = place && place.venue ? clip(place.venue, 80) : null;
+  const rating = normalizeRating(item.rating);
   const cityState = venue ? place.cityState : null;
   const url = `${SITE}/duma/${id}`;
   const published = validDate(item.createdAt) || validDate(item.updatedAt);
@@ -154,6 +162,8 @@ export function perspectiveSeo(item, id) {
         name: venue,
         ...(Object.keys(address).length > 1 ? { address } : {}),
       },
+      // Only rated posts carry reviewRating; unrated reviews stay valid without it
+      ...(rating ? { reviewRating: { '@type': 'Rating', ratingValue: rating, bestRating: 5, worstRating: 1 } } : {}),
       author,
       reviewBody: clip(text, 5000),
       url,
@@ -180,6 +190,7 @@ export function perspectiveSeo(item, id) {
     heading: venue || prompt,
     subtitle: venue ? prompt : null,
     place: venue ? place : null,
+    rating,
     canonical: url,
     text,
     jsonLd: JSON.stringify(jsonLd).replace(/</g, '\\u003c'),

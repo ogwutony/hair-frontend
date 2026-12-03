@@ -31,7 +31,7 @@ export const SHOP_ITEMS = [
       `${SIX_BOTTLE} Back.jpg`,
     ],
     includes: 'Shampoo, Conditioner, Hair Oil, Facial Scrub, Face Toner, Moisturizing Lotion',
-    summary: 'The ultimate travel grooming kit. This comprehensive system combines the full face and hair lines (6 x 100ml bottles) to ensure zero compromise on your grooming standards while traveling. Net content: 20.28 fl oz (600ml).',
+    summary: 'Elevate your entire daily grooming routine at home or on the go with our complete 6-piece face and hair system in TSA carry-on friendly bottles. Combines our full haircare and skincare collections to clarify buildup, hydrate parched strands, seal split ends, unclog pores, balance oil, and repair your skin barrier. Paraben-free, made in the USA. Net content: 20.28 fl oz (600ml).',
   },
   {
     id: 'bundle-3-face',
@@ -44,7 +44,7 @@ export const SHOP_ITEMS = [
     pricing: { oneTime: 50, subscription: 40 },
     images: [`${SHOPIFY_FILES}AmazonProductImageEdit.jpg?v=1787712759&width=900`],
     includes: 'Facial Scrub, Face Toner, Moisturizing Lotion',
-    summary: 'TSA-friendly travel skincare kit featuring a 3-step routine: Gentle Exfoliating Scrub, Refreshing Toner, and Deep Moisturizing Lotion. Designed for the modern nomad to maintain skin health on the go. Net content: 10.14 fl oz (300ml).',
+    summary: 'Simplify your daily skincare regimen at home or on the go with a complete 3-step cleansing, toning, and barrier-repair system in TSA carry-on friendly bottles. Pairs our dual-action BHA Exfoliating Facial Scrub, Sodium PCA Witch Hazel Face Toner, and Ceramide & Hyaluronic Acid Moisturizing Lotion. Paraben-free, made in the USA. Net content: 10.14 fl oz (300ml).',
   },
   {
     id: 'bundle-3-hair',
@@ -57,7 +57,7 @@ export const SHOP_ITEMS = [
     pricing: { oneTime: 50, subscription: 40 },
     images: [`${SHOPIFY_FILES}front3-1h_9b9b29de-5e7e-40c5-912c-1da60998bd4e.jpg?v=1787758308&width=900`],
     includes: 'Shampoo, Conditioner, Hair Oil',
-    summary: 'Complete TSA-friendly haircare system including Clarifying Shampoo, Intensive Conditioner, and Glossing Hair Oil. Delivers salon-grade results in a streamlined 100ml travel-compliant setup. Net content: 10.14 fl oz (300ml).',
+    summary: 'Upgrade your wash day at home or on the go with a complete, salon-grade 3-step haircare system in TSA carry-on friendly bottles. Pairs our sulfate-free Shampoo, intensive Argan & Coconut Oil Conditioner, and lightweight Peppermint Hair Oil to clarify buildup, deeply hydrate dry strands, and seal split ends with high-gloss shine. Made in the USA, paraben-free. Net content: 10.14 fl oz (300ml).',
   },
   ...[
     ['shampoos', 'single-shampoo', 'hair', 'Hair', '47796439744690'],

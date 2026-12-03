@@ -117,7 +117,7 @@ const INITIAL_DUMA_ITEMS = [
     id: "seed-rec-6",
     type: "Recommendation",
     category: "Recommendations",
-    name: "The Majorities Lotion",
+    name: "The Majorities Moisturizing Lotion",
     company: "The Majorities",
     reason: "Barrier-supporting moisture for hands and body.",
     imageUrl: "/Lotion Front.jpg",

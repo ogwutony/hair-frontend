@@ -31,7 +31,7 @@ merchandiseId: "47796462059698",
 pricing: { oneTime: 20, subscription: 15 },
 sellingPlanId: DEFAULT_SELLING_PLAN_ID
 },
-"The Majorities Lotion": {
+"The Majorities Moisturizing Lotion": {
 merchandiseId: "47796465369266",
 pricing: { oneTime: 20, subscription: 15 },
 sellingPlanId: DEFAULT_SELLING_PLAN_ID
@@ -52,7 +52,7 @@ variantIds: {
 "The Majorities Hair Oil": "67637391229106",
 "The Majorities Facial Scrub": "67637395620018",
 "The Majorities Face Toner": "67637438349490",
-"The Majorities Lotion": "67637450932402"
+"The Majorities Moisturizing Lotion": "67637450932402"
 }
 };
 
@@ -315,9 +315,12 @@ imageUrl: "/Amazon S.jpg",
 images: ["/Amazon S.jpg", "/Amazon S side.jpg", "/Amazon S Back.jpg"],
 desc: (
 <>
-<p>Reset and revive stressed hair with a salon-grade, deep-cleansing wash. This high-foaming formula lifts away buildup, excess oils, and pollutants without stripping natural moisture. Powered by Provitamin B5, it tames static and boosts elasticity for mirror-like shine.</p>
-<p><strong>Daily Use:</strong> Perfect for natural or non-color treated hair.</p>
-<p><strong>Scent:</strong> Infused with a premium, long-lasting signature fragrance.</p>
+<p><strong>Sulfate-Free Deep Cleansing Shampoo | 3.38 fl oz Travel Size | Provitamin B5, Invisible Volume Boost &amp; Mirror Shine</strong></p>
+<p>Reset and revive stressed hair with a salon-grade, sulfate-free deep cleansing wash. This high-foaming formula lifts away heavy buildup, excess oils, and daily pollutants without stripping your scalp's natural moisture—delivering an invisible volume boost that leaves hair bouncy, fresh, and weightless. Powered by Provitamin B5 (Panthenol), it tames static, boosts elasticity, and locks in mirror-like shine.</p>
+<p><strong>Sulfate-Free Deep Cleanse:</strong> Formulated with modern, gentle surfactants (Sodium C14-16 Olefin Sulfonate) instead of harsh SLS/SLES sulfates to clarify the scalp without drying out hair.</p>
+<p><strong>Invisible Volume Boost:</strong> Removes heavy product residue and excess oil at the root so hair feels light, lifted, and full of natural movement.</p>
+<p><strong>Provitamin B5 Shine &amp; Elasticity:</strong> Infused with Panthenol to strengthen strands, reduce static, and leave a smooth, reflective finish.</p>
+<p><strong>Daily Use &amp; Signature Scent:</strong> Gentle enough for everyday washing on natural or non-color-treated hair, complete with a premium, long-lasting fragrance.</p>
 <p><strong>Ingredients:</strong> Water, Sodium C14-16 Olefin Sulfonate, Cocamidopropyl Betaine, Ceteareth-60 Myristyl Glycol, Polysorbate 80, Lauramide DIPA, Polyquaternium-10, Polyquaternium-7, Panthenol, Fragrance, Caprylyl Glycol, Phenoxyethanol, Citric Acid, Tetrasodium Glutamate Diacetate, Blue 1</p>
 <p><strong>Net Content:</strong> 3.38 fl oz (100ml)</p>
 </>
@@ -330,9 +333,12 @@ name: "The Majorities Conditioner",
 imageUrl: "/Amazon hc.jpg", images: ["/Amazon hc.jpg", "/Amazon hc side.png", "/Amazon hc back.jpg"],
 desc: (
 <>
-<p>Rescue chronically dry or damaged hair with this intensive moisture therapy. This ultra-rich formula melts into strands with Coconut, Argan, and Olive oils to mend cuticles and eliminate knots, leaving hair silky-smooth and resilient.</p>
-<p><strong>Benefits:</strong> Ultimate detangling, breakage defense, and extreme cuticle smoothing.</p>
-<p><strong>Key Ingredients:</strong> Pure Argan Oil, Coconut Oil, Olive Oil, and Provitamin B5.</p>
+<p><strong>Intensive Moisturizing Conditioner | 3.38 fl oz Travel Size | Argan, Coconut &amp; Olive Oils, Provitamin B5, Breakage Defense &amp; Cuticle Smoothing</strong></p>
+<p>Rescue chronically dry or damaged hair with this intensive moisture therapy. Designed as a clean, minimalist conditioner that delivers maximum hydration without heavy buildup, this ultra-rich formula melts into strands with pure Coconut, Argan, and Olive oils to mend cuticles, eliminate knots, and tame frizz—leaving straight, wavy, or textured hair silky-smooth and resilient.</p>
+<p><strong>Intensive Moisture &amp; Cuticle Smoothing:</strong> Infused with pure Argan, Coconut, and Olive oils to deeply hydrate dry strands, seal split cuticles, and restore mirror-like softness.</p>
+<p><strong>Breakage Defense &amp; Effortless Detangling:</strong> Melts away stubborn knots and tangles on contact, reducing mechanical breakage and split ends during brushing.</p>
+<p><strong>Provitamin B5 Nourishment:</strong> Powered by Panthenol to strengthen hair elasticity, lock in lasting hydration, and protect against daily dryness.</p>
+<p><strong>Minimalist, Clean Formula:</strong> Paraben-free and travel-ready, offering lightweight slip and signature fragrance without harsh additives.</p>
 <p><strong>Ingredients:</strong> Water, Stearyl Alcohol, Cetyl Alcohol, Glycine Soja (Soybean) Oil, Brassicamidopropyl Dimethylamine, Polysorbate 80, Cocos Nucifera (Coconut) Oil, Argania Spinosa (Argan) Kernel Oil, Olea Europaea (Olive) Fruit Oil, Panthenol, Fragrance, Benzyl Alcohol, Benzoic Acid, Sorbic Acid, Citric Acid, Tetrasodium Glutamate Diacetate, Sodium Hydroxide, Blue 1</p>
 <p><strong>Net Content:</strong> 3.38 fl oz (100ml)</p>
 </>
@@ -345,9 +351,12 @@ name: "The Majorities Hair Oil",
 imageUrl: "/amazon HO.jpg", images: ["/amazon HO.jpg", "/Amazon HO Side.jpg", "/Amazon HO back.jpg"],
 desc: (
 <>
-<p>Transform dull strands into high-gloss perfection with this ultra-lightweight botanical elixir. Just a few drops seal split ends and create a reflective shield without weight or greasy buildup, featuring an invigorating peppermint refresh.</p>
-<p><strong>Performance:</strong> Seals, conditions, and protects hair cuticle.</p>
-<p><strong>Sensory:</strong> Refreshing, cooling, and awakening peppermint aroma.</p>
+<p><strong>Lightweight Peppermint Botanical Hair Oil | 3.38 fl oz Travel Size | High-Gloss Shine Treatment, Split End Sealer &amp; Scalp Refresh</strong></p>
+<p>Transform dull strands into high-gloss perfection with this ultra-lightweight botanical elixir. Just a few drops seal split ends, tame flyaways, and create a reflective, color-safe shield without heavy weight or greasy buildup—featuring a cooling, invigorating peppermint aroma and Vitamin E nourishment for healthy-looking shine.</p>
+<p><strong>High-Gloss Shine &amp; Cuticle Protection:</strong> Seals, conditions, and protects the hair cuticle with a blend of Soybean, Castor, Safflower, and Sunflower seed oils for a smooth, reflective finish.</p>
+<p><strong>Ultra-Lightweight, Non-Greasy Formula:</strong> Absorbs quickly into strands to repair the look of split ends and dryness without weighing down fine or natural hair.</p>
+<p><strong>Invigorating Peppermint &amp; Vitamin E:</strong> Infused with Peppermint Oil (Mentha Piperita) and Tocopheryl Acetate (Vitamin E) for a cooling, awakening sensory refresh and antioxidant care.</p>
+<p><strong>Clean &amp; Travel-Ready:</strong> Paraben-free, color-safe botanical oil packaged in a TSA carry-on friendly 100ml bottle.</p>
 <p><strong>Ingredients:</strong> Glycine Soja (Soybean) Oil, Ricinus Communis (Castor) Seed Oil, Carthamus Tinctorius (Safflower) Seed Oil, Helianthus Annuus (Sunflower) Seed Oil, Mentha Piperita (Peppermint) Oil, Tocopheryl Acetate</p>
 <p><strong>Net Content:</strong> 3.38 fl oz (100ml)</p>
 </>
@@ -360,9 +369,12 @@ name: "The Majorities Facial Scrub",
 imageUrl: "/Amazon fs.jpg", images: ["/Amazon fs.jpg", "/Amazon fs side.jpg", "/Amazon fs back.jpg"],
 desc: (
 <>
-<p>A dual-action facial polish that combines micro-fine Bamboo Stem Powder and Salicylic Acid (BHA). This creamy scrub dissolves pore-clogging impurities while Jojoba Esters ensure a gentle, non-stripping exfoliation for a clear complexion.</p>
-<p><strong>Target:</strong> Tackles congestion, dullness, blemishes, and uneven texture.</p>
-<p><strong>Gentle:</strong> Refines texture without harsh scratching or drying.</p>
+<p><strong>Dual-Action BHA Exfoliating Facial Scrub | 3.38 fl oz Travel Size | Salicylic Acid, Bamboo Stem Powder &amp; Jojoba Esters | Pore Clarifying, Smooth Rough Skin &amp; Impurity Removal</strong></p>
+<p>Refine dull, congested skin with this dual-action exfoliating facial scrub and gentle chemical exfoliant. Powered by Salicylic Acid (BHA) alongside micro-fine Bamboo Stem Powder and Jojoba Esters, this creamy facial polish dissolves pore-clogging impurities, smooths rough skin texture, and visibly clears blemishes—leaving your complexion refreshed and balanced without harsh scratching or drying.</p>
+<p><strong>Dual-Action Salicylic Acid (BHA) &amp; Physical Polish:</strong> Combines pore-penetrating Salicylic Acid with ultra-fine Bamboo Stem Powder to lift dead skin cells, clear congestion, and promote deep impurity removal.</p>
+<p><strong>Gentle Texture Improvement:</strong> Rounded Jojoba Esters and Vitamin E (Tocopheryl Acetate) polish and smooth rough skin and dry patches without micro-tears or tightness.</p>
+<p><strong>Targets Blemishes &amp; Dull Tone:</strong> Helps unclog pores, minimize the look of blemishes, and brighten uneven, dull complexion.</p>
+<p><strong>Clean &amp; Travel-Ready:</strong> Paraben-free formula packaged in a TSA carry-on friendly 100ml bottle.</p>
 <p><strong>Ingredients:</strong> Water, Glycerin, Stearic Acid, Cetyl Alcohol, Glyceryl Stearate, PEG-100 Stearate, Cetearyl Alcohol, Ceteareth-20, Bambusa Arundinacea Stem Powder, Polysorbate 80, Jojoba Esters, Tocopheryl Acetate, Acrylates/C10-30 Alkyl Acrylate Crosspolymer, Salicylic Acid, Fragrance, Caprylyl Glycol, Phenoxyethanol, Citric Acid, Tetrasodium Glutamate Diacetate, Blue 1</p>
 <p><strong>Net Content:</strong> 3.38 fl oz (100ml)</p>
 </>
@@ -376,9 +388,12 @@ imageUrl: "/Amazon FT.jpg",
 images: ["/Amazon FT.jpg", "/Amazon FT side.jpg", "/Amazon FT Back.jpg"],
 desc: (
 <>
-<p>A revitalizing splash of weightless hydration. This advanced toner uses Witch Hazel to balance oil production, tighten pores, and calm skin, leaving a velvety smooth and radiantly balanced matte finish.</p>
-<p><strong>Feel:</strong> Cool, refreshing, and instantly matte yet hydrated.</p>
-<p><strong>Visuals:</strong> Beautifully tinted blue formula for high shelf appeal.</p>
+<p><strong>Natural Witch Hazel Facial Toner | 3.38 fl oz Travel Size | Sodium PCA Hydrating Astringent | Pore Tightening, Oil Control, Even-Looking Skin Tone &amp; Matte Finish</strong></p>
+<p>Revitalize and balance your complexion with a cool splash of weightless hydration. Formulated as a clean, paraben-free natural Witch Hazel facial toner enhanced with moisture-binding Sodium PCA, this refreshing astringent helps tighten the appearance of pores, control excess oil, and calm skin—promoting an even-looking skin tone and a velvety smooth, hydrated matte finish without heavy residue.</p>
+<p><strong>Natural Witch Hazel Astringent &amp; Pore Care:</strong> Helps balance excess oil production, refine and tighten the look of pores, and promote a clearer, more even-looking skin tone.</p>
+<p><strong>Weightless Sodium PCA Hydration:</strong> Infused with Sodium PCA to attract and lock in moisture so skin feels cool, calm, and hydrated rather than stripped.</p>
+<p><strong>Velvety Matte Finish:</strong> Leaves skin refreshed, balanced, and shine-free—ideal for daily prep before moisturizing or makeup.</p>
+<p><strong>Clean &amp; Travel-Ready:</strong> Paraben-free formula with high shelf appeal in a TSA carry-on friendly 100ml bottle.</p>
 <p><strong>Ingredients:</strong> Water, Hamamelis Virginiana (Witch Hazel) Water, SD Alcohol 40, Sodium PCA, Phenoxyethanol, Potassium Sorbate, Citric Acid, Blue 1</p>
 <p><strong>Net Content:</strong> 3.38 fl oz (100ml)</p>
 </>
@@ -387,14 +402,17 @@ desc: (
 ],
 faceCreams: [
 {
-name: "The Majorities Lotion",
+name: "The Majorities Moisturizing Lotion",
 imageUrl: "/Lotion Front.jpg",
 images: ["/Lotion Front.jpg", "/Lotion side.jpg", "/Lotion Back (3).jpg"],
 desc: (
 <>
-<p>A barrier-repairing daily hydration powerhouse for face and body. Formulated with Ceramides, Hyaluronic Acid, and Vitamin E to instantly quench dehydrated skin. The non-greasy formula sinks in deep to lock out environmental dryness.</p>
-<p><strong>Barrier Repair:</strong> Restores skin's moisture barrier with Ceramides.</p>
-<p><strong>Texture:</strong> Whipped, non-greasy, and fast-absorbing.</p>
+<p><strong>Ceramide Barrier Repair Daily Moisturizing Lotion | 3.38 fl oz Travel Size | Hyaluronic Acid &amp; Vitamin E | Lightweight Lotion for Face &amp; Body Hydration</strong></p>
+<p>Restore and protect dehydrated skin with a barrier-repairing daily hydration powerhouse for face and body. Formulated with Ceramide NP, Hyaluronic Acid (Sodium Hyaluronate), and Vitamin E (Tocopherol), this whipped, lightweight lotion sinks in deep without greasy residue—delivering an effective daily treatment that locks in moisture and shields against environmental dryness.</p>
+<p><strong>Ceramide Barrier Repair:</strong> Fortified with Ceramide NP to strengthen and restore the skin's natural moisture barrier against dryness.</p>
+<p><strong>Multi-Layer Daily Hydration:</strong> Combines Hyaluronic Acid (Sodium Hyaluronate), Glycerin, and Caprylic/Capric Triglyceride to instantly quench dehydrated skin on both face and body.</p>
+<p><strong>Whipped, Lightweight Lotion Texture:</strong> Fast-absorbing, non-greasy formula melts effortlessly into skin without heavy buildup, making it ideal as a daily treatment.</p>
+<p><strong>Antioxidant Vitamin E &amp; Clean Standards:</strong> Enriched with Tocopherol (Vitamin E) in a paraben-free, travel-ready 100ml bottle.</p>
 <p><strong>Ingredients:</strong> Water, Caprylic/Capric Triglyceride, Glycerin, Cetearyl Alcohol, Propanediol, Palmitic Acid, Stearic Acid, Dimethicone, Sodium Hyaluronate, Distilled Monoglycerides, Ceteareth-20, Cetyl Esters, Cetyl Alcohol, Isocetyl Alcohol, Ceramide Np, Tocopherol, Carbomer, Fragrance, Caprylyl Glycol, Phenoxyethanol, Sodium Hydroxide, Tetrasodium Glutamate Diacetate</p>
 <p><strong>Net Content:</strong> 3.38 fl oz (100ml)</p>
 </>

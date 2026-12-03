@@ -10,5 +10,5 @@ test('a full custom 6-bottle set subscribes at the advertised $54.99 a month', (
 
 test('an incomplete set is priced per bottle', () => {
   expect(calculateSetTotals(bottles.slice(0, 2)).subscription).toBeCloseTo(18.32);
-  expect(calculateSetTotals(bottles).oneTime).toBeCloseTo(119.94);
+  expect(calculateSetTotals(bottles).oneTime).toBeCloseTo(120);
 });

@@ -14,7 +14,7 @@ export function GuidelinesPage() {
       <Helmet>
         <title>Community Guidelines | The Majorities</title>
         <meta name="description" content="How The Duma works: our editorial standards for honest Dallas–Fort Worth venue reviews and community perspectives, what is not allowed, and how reporting and moderation work." />
-        <link rel="canonical" href="https://themajorities.com/guidelines" />
+        <link rel="canonical" href="https://community.themajorities.com/guidelines" />
       </Helmet>
 
       <h1 style={{ fontSize: '36px', fontWeight: '700', letterSpacing: '-0.02em', marginBottom: '8px' }}>Community Guidelines</h1>

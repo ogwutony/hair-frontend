@@ -598,7 +598,7 @@ return (
 <Helmet>
 <title>The Duma | The Majorities</title>
 <meta name="description" content="The Majorities Duma — explore culture and economics (recommendations, partners, and the marketplace) from our community." />
-<link rel="canonical" href="https://themajorities.com/duma" />
+<link rel="canonical" href="https://community.themajorities.com/duma" />
 </Helmet>
 {socialFeedUrl && (
 <section style={{ marginBottom: '30px', border: '1px solid #eee', borderRadius: '12px', overflow: 'hidden' }} aria-label="Live #TheMajorities social feed">

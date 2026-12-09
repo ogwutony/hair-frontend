@@ -4,7 +4,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const SITE = 'https://themajorities.com';
+const SITE = 'https://community.themajorities.com';
 const BACKEND_URL = (process.env.BACKEND_URL || process.env.REACT_APP_BACKEND_URL || 'https://hair-backend-1.onrender.com').replace(/\/+$/, '');
 const API_TIMEOUT_MS = Number(process.env.PRERENDER_API_TIMEOUT_MS || 3500);
 const DUMA_CACHE_MS = 5 * 60 * 1000;

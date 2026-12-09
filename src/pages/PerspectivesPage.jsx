@@ -225,7 +225,7 @@ export const PerspectivesPage = ({ items, authToken, userEmail, rankTitle, rankS
       <Helmet>
         <title>Perspectives | The Majorities</title>
         <meta name="description" content="Read perspectives on beauty, culture and identity shared by The Majorities community." />
-        <link rel="canonical" href="https://themajorities.com/perspectives" />
+        <link rel="canonical" href="https://community.themajorities.com/perspectives" />
       </Helmet>
       <div style={{ marginBottom: '30px' }}>
         <h1 style={{ marginBottom: '6px', fontSize: '1.5em' }}>{isGuest ? 'Perspectives' : 'My Perspectives'}</h1>

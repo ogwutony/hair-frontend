@@ -25,7 +25,7 @@ const OUT = path.join(BUILD, '_prerender');
 const noop = () => {};
 const memStore = () => { const m = new Map(); return { getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k), clear: () => m.clear() }; };
 global.window = global.window || {
-  innerWidth: 1280, innerHeight: 800, location: { href: 'https://themajorities.com/', pathname: '/', search: '' },
+  innerWidth: 1280, innerHeight: 800, location: { href: 'https://community.themajorities.com/', pathname: '/', search: '' },
   addEventListener: noop, removeEventListener: noop, scrollTo: noop, matchMedia: () => ({ matches: false, addEventListener: noop, removeEventListener: noop, addListener: noop, removeListener: noop }),
   setTimeout, clearTimeout, setInterval, clearInterval,
 };

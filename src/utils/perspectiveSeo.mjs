@@ -6,7 +6,7 @@
 // match what the app renders after it loads. Kept as plain ESM with no imports
 // so Node can load it without a build step.
 
-const SITE = 'https://themajorities.com';
+const SITE = 'https://community.themajorities.com';
 const BRAND = 'The Majorities';
 // Review-page titles end with the section name so they read as a local-search result
 const SECTION = 'The Duma';

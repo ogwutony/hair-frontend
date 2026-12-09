@@ -103,7 +103,7 @@ export const __resetLocationAutocompleteForTests = () => {
   useClassicWidget = false;
 };
 
-export const LocationAutocomplete = ({ value, onChange, placeholder, style, allowCurrentLocation = false }) => {
+export const LocationAutocomplete = ({ value, onChange, placeholder, style, allowCurrentLocation = false, id }) => {
   const inputRef = useRef(null);
   const placesRef = useRef(null);        // places library once loaded
   const sessionTokenRef = useRef(null);  // groups keystrokes + selection into one billed session
@@ -334,6 +334,7 @@ export const LocationAutocomplete = ({ value, onChange, placeholder, style, allo
   return (
     <div style={{ position: 'relative', width: '100%', marginBottom }}>
       <input
+        id={id}
         ref={inputRef}
         type="text"
         placeholder={placeholder}

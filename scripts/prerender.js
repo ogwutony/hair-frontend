@@ -56,6 +56,7 @@ const noopFn = () => {};
 const PAGES = [
   { route: '/', file: 'home', mod: './src/pages/LandingPage', exp: 'LandingPage', props: { saveSetToProfile: noopFn, onAddPoints: noopFn, savedSets: [] } },
   { route: '/about', file: 'about', mod: './src/pages/AboutPage', exp: 'AboutPage' },
+  { route: '/guidelines', file: 'guidelines', mod: './src/pages/GuidelinesPage', exp: 'GuidelinesPage' },
   { route: '/contact', file: 'contact', mod: './src/pages/ContactPage', exp: 'ContactPage' },
   { route: '/privacy', file: 'privacy', mod: './src/pages/PrivacyPolicyPage', exp: 'PrivacyPolicyPage' },
   { route: '/termsofservice', file: 'terms', mod: './src/pages/TermsOfServicePage', exp: 'TermsOfServicePage' },

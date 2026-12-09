@@ -4,7 +4,7 @@
 //
 // vercel.json rewrites every non-file path here as /api/render?path=/<path>.
 const {
-  SITE, escapeHtml: esc, clip, readBuildFile, fetchDuma, itemId, isPublicId,
+  SITE, STORE_SITE, escapeHtml: esc, clip, readBuildFile, fetchDuma, itemId, isPublicId,
   publicPerspectives, authorName, itemDate,
 } = require('./_lib/site');
 
@@ -43,7 +43,10 @@ ${stars ? `<p style="margin:0 0 8px">${stars}</p>` : ''}<p style="margin:0">${es
 async function dumaPage({ perspectivesOnly }) {
   const items = await fetchDuma();
   const perspectives = publicPerspectives(items).slice(0, 60);
-  const { normalizeRating } = await loadPerspectiveSeo();
+  const { normalizeRating, isThinPerspective } = await loadPerspectiveSeo();
+  // Only pages that are indexable go into the ItemList
+  const listed = perspectives.filter(p => !isThinPerspective(p));
+  const itemList = listed.length ? { '@context': 'https://schema.org', '@type': 'ItemList', name: perspectivesOnly ? 'Perspectives' : 'The Duma', itemListElement: listed.slice(0, 30).map((p, i) => ({ '@type': 'ListItem', position: i + 1, url: `${SITE}/duma/${itemId(p)}`, name: clip(p.prompt || 'A perspective from The Majorities', 100) })) } : null;
   // Economics (recommendations, partners, influencers, marketplace) is members-only, so only Culture is pre-rendered
   const recs = [];
   const heading = perspectivesOnly ? 'Perspectives' : "The Majorities' Duma";
@@ -66,16 +69,24 @@ async function dumaPage({ perspectivesOnly }) {
       : 'The Majorities Duma — explore culture, recommendations, and perspectives from our community.',
     canonical: perspectivesOnly ? '/perspectives' : '/duma',
     html: wrap(body),
-    ttl: items ? 300 : 60,
+    extraHead: itemList ? `<script data-rh="true" type="application/ld+json">${JSON.stringify(itemList).replace(/</g, '\\u003c')}</script>` : undefined,
+    ...(items ? { ttl: 300 } : { status: 503, noCache: true }),
   };
 }
 
 async function perspectivePage(id) {
   const items = await fetchDuma();
-  if (!items) return { title: 'Perspective | The Majorities', description: DEFAULT_DESC, canonical: `/duma/${id}`, html: wrap('<p>Loading perspective…</p><p><a href="/duma">Browse the Duma</a></p>'), ttl: 60 };
+  // Backend unreachable (e.g. Render cold start): answer 503 + no-store so Google retries later
+  // instead of indexing and caching a placeholder page.
+  if (!items) return { status: 503, noCache: true, title: 'Perspective | The Majorities', description: DEFAULT_DESC, canonical: `/duma/${id}`, html: wrap('<p>Loading perspective…</p><p><a href="/duma">Browse the Duma</a></p>') };
   const item = publicPerspectives(items).find(i => itemId(i) === id);
   if (!item) return { status: 404, noindex: true, title: 'Perspective not found | The Majorities', description: DEFAULT_DESC, html: wrap('<h1>This perspective isn’t available</h1><p><a href="/duma">Browse the Duma</a></p>'), ttl: 60 };
-  const seo = (await loadPerspectiveSeo()).perspectiveSeo(item, id);
+  const { perspectiveSeo, relatedPerspectives } = await loadPerspectiveSeo();
+  const seo = perspectiveSeo(item, id);
+  const related = relatedPerspectives(publicPerspectives(items), item, id, 4);
+  const relatedHtml = related.length
+    ? `<section aria-labelledby="more-places" style="margin-top:36px;border-top:1px solid #eee;padding-top:20px"><h2 id="more-places" style="font-size:20px">More Places to Check Out</h2><ul style="padding-left:20px">${related.map(r => `<li style="margin-bottom:6px"><a href="${esc(r.href)}">${esc(r.label)}</a></li>`).join('')}</ul></section>`
+    : '';
   const created = item.createdAt ? new Date(item.createdAt) : itemDate(item);
   const hasDate = created && !Number.isNaN(created.getTime());
   const subtitle = seo.subtitle ? `<h2 style="font-size:18px;line-height:1.4;color:#555;font-weight:500;margin:0 0 10px">${esc(seo.subtitle)}</h2>` : '';
@@ -83,8 +94,10 @@ async function perspectivePage(id) {
 <article><h1 style="font-size:28px;line-height:1.3">${esc(seo.heading)}</h1>${subtitle}${seo.rating ? `<p style="margin:0 0 12px">${starsHtml(seo.rating, 18)}</p>` : ''}
 <p style="color:#888;font-size:13px">By ${esc(authorName(item))}${hasDate ? ` · <time datetime="${created.toISOString()}">${created.toISOString().slice(0, 10)}</time>` : ''}${item.location ? ` · ${esc(item.location)}` : ''}</p>
 <div style="font-size:17px;line-height:1.75;white-space:pre-wrap">${esc(seo.text)}</div></article>
-<p><a href="/signup">Join The Majorities</a> to vote on perspectives and share your own.</p>`;
+<p><a href="/signup">Join The Majorities</a> to vote on perspectives and share your own.</p>${relatedHtml}`;
   return {
+    // Thin pages stay reachable but are kept out of search (see MIN_INDEX_WORDS)
+    ...(seo.thin ? { noindex: true } : {}),
     title: seo.title, description: seo.description || DEFAULT_DESC, canonical: `/duma/${id}`,
     ogType: 'article', html: wrap(body).replace('max-width:1100px', 'max-width:760px'),
     // data-rh lets react-helmet-async take this tag over on load instead of adding a duplicate
@@ -105,7 +118,7 @@ async function staticPage(route, host) {
 
 const FALLBACK_TITLES = {
   '/': 'The Majorities | Multicultural Hair Care & Skincare',
-  '/about': 'About | The Majorities', '/contact': 'Contact Us | The Majorities', '/privacy': 'Privacy Policy | The Majorities',
+  '/about': 'About | The Majorities', '/contact': 'Contact Us | The Majorities', '/privacy': 'Privacy Policy | The Majorities', '/guidelines': 'Community Guidelines | The Majorities',
   '/termsofservice': 'Terms of Service | The Majorities', '/returns': 'Return Policy | The Majorities',
   '/recommend': 'Recommend a Product | The Majorities', '/partner': 'Partner With Us | The Majorities',
 };
@@ -125,7 +138,8 @@ function applyHead(shell, page) {
   setMeta('name', 'twitter:description', page.description);
   if (page.ogType) setMeta('property', 'og:type', page.ogType);
   if (page.canonical) {
-    const url = `${SITE}${page.canonical === '/' ? '/' : page.canonical}`;
+    // The home page keeps the store's canonical (see LandingPage); every other page canonicalizes to the app host
+    const url = page.canonical === '/' ? `${STORE_SITE}/` : `${SITE}${page.canonical}`;
     html = html.replace(/<link\b(?=[^>]*\brel="canonical")[^>]*>/i, `<link data-rh="true" rel="canonical" href="${esc(url)}" />`);
     setMeta('property', 'og:url', url);
   }
@@ -172,7 +186,8 @@ module.exports = async (req, res) => {
 
   res.statusCode = page.status || 200;
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
-  res.setHeader('Cache-Control', `public, max-age=0, s-maxage=${page.ttl || 300}, stale-while-revalidate=86400`);
+  res.setHeader('Cache-Control', page.noCache ? 'no-store' : `public, max-age=0, s-maxage=${page.ttl || 300}, stale-while-revalidate=86400`);
+  if (page.status === 503) res.setHeader('Retry-After', '120');
   if (page.noindex) res.setHeader('X-Robots-Tag', 'noindex');
   res.end(applyHead(shell, page));
 };

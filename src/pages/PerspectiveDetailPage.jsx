@@ -11,11 +11,17 @@ import { StarRatingDisplay } from '../components/StarRating';
 import { BACKEND_URL } from '../utils/constants';
 import { getRankTitle, normalizeMediaVideoUrl } from '../utils/helpers';
 import { isVideoMediaUrl, stripFocus } from '../utils/mediaFocus';
-import { clip, perspectiveSeo } from '../utils/perspectiveSeo.mjs';
+import { clip, perspectiveSeo, relatedPerspectives } from '../utils/perspectiveSeo.mjs';
+
+// Public Culture posts only — same rules as api/_lib/site.js
+const isPublicPerspective = (i) => /^[a-f0-9]{24}$/i.test(String(i._id || i.id || ''))
+  && !(i.hidden || i.isHidden || i.removed || ['hidden', 'removed', 'rejected'].includes(String(i.status || '').toLowerCase()))
+  && (i.section === 'Cultural' || i.category === 'Culture' || i.type === 'Culture' || i.type === 'Video');
 
 export const PerspectiveDetailPage = ({ authToken }) => {
   const { id } = useParams();
   const [item, setItem] = useState(null);
+  const [others, setOthers] = useState([]);
   const [status, setStatus] = useState('loading');
 
   useEffect(() => {
@@ -27,6 +33,7 @@ export const PerspectiveDetailPage = ({ authToken }) => {
         if (cancelled) return;
         const found = Array.isArray(data) ? data.find(d => String(d._id || d.id) === String(id)) : null;
         setItem(found || null);
+        setOthers(Array.isArray(data) ? data.filter(isPublicPerspective) : []);
         setStatus(found ? 'ready' : 'missing');
       })
       .catch(() => { if (!cancelled) setStatus('error'); });
@@ -54,13 +61,14 @@ export const PerspectiveDetailPage = ({ authToken }) => {
     ? item.mediaUrls
     : item.mediaUrl ? [item.mediaUrl] : item.videoUrl ? [item.videoUrl] : [];
   const posted = item.createdAt ? new Date(item.createdAt) : null;
+  const related = relatedPerspectives(others, item, id, 4);
 
   return (
     <article style={wrap}>
       <Helmet>
         <title>{title}</title>
         <meta name="description" content={description} />
-        <link rel="canonical" href={canonical} />
+        {seo.thin ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonical} />}
         <meta property="og:type" content="article" />
         <meta property="og:url" content={canonical} />
         <meta property="og:title" content={title} />
@@ -107,6 +115,14 @@ export const PerspectiveDetailPage = ({ authToken }) => {
           ? <Link to="/duma" style={{ fontWeight: 600, color: '#1f4f99' }}>Vote and discuss on the Duma →</Link>
           : <GuestSubmissionPrompt message="Log in or register to vote on perspectives, follow this member, and share your own." />}
       </div>
+      {related.length > 0 && (
+        <section aria-labelledby="more-places" style={{ marginTop: '36px', borderTop: '1px solid #eee', paddingTop: '20px' }}>
+          <h2 id="more-places" style={{ fontSize: '20px' }}>More Places to Check Out</h2>
+          <ul style={{ paddingLeft: '20px' }}>
+            {related.map(r => <li key={r.id} style={{ marginBottom: '6px' }}><Link to={r.href}>{r.label}</Link></li>)}
+          </ul>
+        </section>
+      )}
     </article>
   );
 };

@@ -4,7 +4,7 @@ const { SITE, escapeHtml: esc, fetchDuma, sitemapUrls } = require('./_lib/site')
 
 module.exports = async (req, res) => {
   const items = await fetchDuma();
-  const urls = sitemapUrls(items);
+  const urls = await sitemapUrls(items);
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${urls.map(u => `  <url><loc>${esc(SITE + u.loc)}</loc>${u.lastmod ? `<lastmod>${u.lastmod}</lastmod>` : ''}<changefreq>${u.changefreq}</changefreq><priority>${u.priority}</priority></url>`).join('\n')}

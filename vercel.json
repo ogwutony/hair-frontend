@@ -50,9 +50,11 @@
       "maxDuration": 10
     },
     "api/sitemap.js": {
+      "includeFiles": "src/utils/perspectiveSeo.mjs",
       "maxDuration": 10
     },
     "api/indexnow.js": {
+      "includeFiles": "src/utils/perspectiveSeo.mjs",
       "maxDuration": 10
     },
     "api/geocode.js": {

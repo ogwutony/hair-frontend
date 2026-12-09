@@ -83,6 +83,7 @@ const STATIC_PAGES = [
   { loc: '/duma', changefreq: 'hourly', priority: '0.9' },
   { loc: '/perspectives', changefreq: 'hourly', priority: '0.8' },
   { loc: '/about', changefreq: 'monthly', priority: '0.7' },
+  { loc: '/guidelines', changefreq: 'monthly', priority: '0.5' },
   { loc: '/recommend', changefreq: 'weekly', priority: '0.6' },
   { loc: '/partner', changefreq: 'monthly', priority: '0.6' },
   { loc: '/contact', changefreq: 'yearly', priority: '0.5' },
@@ -91,9 +92,16 @@ const STATIC_PAGES = [
   { loc: '/TermsofService', changefreq: 'yearly', priority: '0.3' },
 ];
 
-function sitemapUrls(items) {
+// Shared with the React page and api/render.js (ES module → loaded with import()).
+let seoModule;
+const loadSeo = () => (seoModule ||= import('../../src/utils/perspectiveSeo.mjs'));
+
+// Thin pages (< MIN_INDEX_WORDS words, or "General Post") are noindexed by api/render.js,
+// so they are left out of the sitemap and IndexNow submissions too.
+async function sitemapUrls(items) {
+  const { isThinPerspective } = await loadSeo();
   const urls = STATIC_PAGES.map(u => ({ ...u }));
-  publicPerspectives(items).forEach(item => {
+  publicPerspectives(items).filter(item => !isThinPerspective(item)).forEach(item => {
     const d = itemDate(item);
     urls.push({ loc: `/duma/${itemId(item)}`, changefreq: 'weekly', priority: '0.6', lastmod: d ? d.toISOString().slice(0, 10) : undefined, date: d });
   });
@@ -104,7 +112,7 @@ function sitemapUrls(items) {
 const INDEXNOW_KEY = process.env.INDEXNOW_KEY || '34a5fcd1bc17d8d53d2139ff6af1d4d3';
 
 module.exports = {
-  STATIC_PAGES, sitemapUrls, INDEXNOW_KEY,
+  STATIC_PAGES, sitemapUrls, loadSeo, INDEXNOW_KEY,
   SITE, BACKEND_URL, escapeHtml, clip, readBuildFile, fetchDuma, itemId, isPublicId,
   publicPerspectives, publicRecommendations, authorName, itemDate,
 };

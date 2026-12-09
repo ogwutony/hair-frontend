@@ -1,6 +1,8 @@
 // src/components/EditDumaPostModal.jsx
 // Lets authors edit their own Duma posts. Saves with PUT /api/duma/:id (owner-only on the server).
-// Culture posts: prompt, text, photos/videos (remove existing, add new via /api/media/upload).
+// Culture posts: prompt, text, location tag, photos/videos (remove existing, add new via /api/media/upload).
+// The location tag drives the Google title ("Venue (City, ST) Review"), so it must be editable here:
+// a tag that starts with the street address has no venue name and the title falls back to the prompt.
 // Product Recommendations: product name, brand, link, reason.
 // Creator applications (Partner): photos only, so the author can set each photo's focus point.
 // Every photo has a Focus button: the chosen point is kept on its URL (see utils/mediaFocus).
@@ -8,6 +10,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { BACKEND_URL } from '../utils/constants';
 import { FocusPicker, focusButtonStyle } from './FocusPicker';
 import { StarRatingPicker } from './StarRating';
+import { LocationAutocomplete } from './LocationAutocomplete';
 import { normalizeRating } from '../utils/perspectiveSeo.mjs';
 import { focusPosition, getFocus, isVideoMediaUrl, stripFocus, withFocus } from '../utils/mediaFocus';
 
@@ -32,6 +35,7 @@ export function EditDumaPostModal({ item, authToken, onClose, onSaved }) {
   const [webLink, setWebLink] = useState('');
   const [reason, setReason] = useState('');
   const [rating, setRating] = useState(null);
+  const [location, setLocation] = useState('');
   const [existingMedia, setExistingMedia] = useState([]);
   const [newFiles, setNewFiles] = useState([]); // { file, preview, focus }
   // Photo whose focus is being chosen: { kind: 'existing', url } or { kind: 'new', index }
@@ -48,6 +52,7 @@ export function EditDumaPostModal({ item, authToken, onClose, onSaved }) {
     setWebLink(item.webLink || '');
     setReason(item.reason || '');
     setRating(normalizeRating(item.rating));
+    setLocation(item.location || '');
     setExistingMedia(Array.isArray(item.mediaUrls) ? item.mediaUrls.filter(isHttpUrl) : []);
     setNewFiles([]);
     setError('');
@@ -72,8 +77,9 @@ export function EditDumaPostModal({ item, authToken, onClose, onSaved }) {
   if (!item) return null;
 
   const mediaCount = existingMedia.length + newFiles.length;
-  // Ratings are for reviews of a place, so only posts tagged with a location get the picker
-  const canRate = !rec && !mediaOnly && Boolean(String(item.location || '').trim());
+  // Ratings are for reviews of a place, so only posts tagged with a location get the picker.
+  // Uses the edited location, so adding a tag here reveals the picker and clearing it hides it.
+  const canRate = !rec && !mediaOnly && Boolean(location.trim());
 
   const addFiles = (e) => {
     const files = Array.from(e.target.files || []).slice(0, MAX_MEDIA - mediaCount);
@@ -107,7 +113,7 @@ export function EditDumaPostModal({ item, authToken, onClose, onSaved }) {
       body = { mediaUrls: existingMedia };
     } else {
       if (!response.trim()) { setError('Please write something for your post.'); return; }
-      body = { prompt: prompt.trim(), response: response.trim(), mediaUrls: existingMedia };
+      body = { prompt: prompt.trim(), response: response.trim(), location: location.trim(), mediaUrls: existingMedia };
       if (canRate) body.rating = rating;
     }
 
@@ -163,6 +169,8 @@ export function EditDumaPostModal({ item, authToken, onClose, onSaved }) {
               <>
                 <label style={label} htmlFor="edit-prompt">Prompt</label>
                 <input id="edit-prompt" style={input} value={prompt} onChange={(e) => setPrompt(e.target.value)} />
+                <label style={label} htmlFor="edit-location">Location</label>
+                <LocationAutocomplete id="edit-location" value={location} onChange={setLocation} placeholder="Venue, street address, city, state" style={{ ...input, marginBottom: '10px' }} />
                 <label style={label} htmlFor="edit-response">Your post</label>
                 <textarea id="edit-response" style={{ ...input, minHeight: '140px' }} value={response} onChange={(e) => setResponse(e.target.value)} />
                 {canRate && <StarRatingPicker id="edit-rating" label="Rate this place (optional)" value={rating} onChange={setRating} />}

@@ -14,7 +14,7 @@ export const PrivacyPolicyPage = () => {
       <Helmet>
         <title>Privacy Policy | The Majorities</title>
         <meta name="description" content="How The Majorities collects, uses and shares information, including cookies used by Google and other advertising and analytics partners." />
-        <link rel="canonical" href="https://themajorities.com/privacy" />
+        <link rel="canonical" href="https://community.themajorities.com/privacy" />
       </Helmet>
       <h1 style={{ fontSize: '32px', fontWeight: '700', marginBottom: '8px' }}>Privacy Policy</h1>
       <p style={{ color: '#888', fontSize: '13px', marginBottom: '40px' }}>Last updated: October 3, 2026</p>

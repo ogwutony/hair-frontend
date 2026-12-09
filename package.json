@@ -1,7 +1,7 @@
 {
   "name": "hair-subscription",
   "version": "0.1.0",
-  "homepage": "https://themajorities.com",
+  "homepage": "https://community.themajorities.com",
   "private": true,
   "dependencies": {
     "@babel/register": "^7.29.7",

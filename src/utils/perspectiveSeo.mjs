@@ -6,8 +6,15 @@
 // match what the app renders after it loads. Kept as plain ESM with no imports
 // so Node can load it without a build step.
 
-const SITE = 'https://themajorities.com';
+const SITE = 'https://community.themajorities.com';
 const BRAND = 'The Majorities';
+// Review-page titles end with the section name so they read as a local-search result
+const SECTION = 'The Duma';
+
+// Pages with less than this many words of body text (and generic "General Post"
+// entries) are kept out of Google — noindex + left out of the sitemap — until
+// they are expanded. Thin pages count against the quality of the whole site.
+export const MIN_INDEX_WORDS = 150;
 
 export const clip = (text, max) => {
   const t = String(text || '').replace(/\s+/g, ' ').trim();
@@ -103,6 +110,41 @@ export function parseVenueLocation(location) {
   return { venue, streetAddress, city, region, postalCode, country, cityState };
 }
 
+const bodyOf = (item) => item.response || item.reason || item.desc || '';
+export const countWords = (text) => String(text || '').trim().split(/\s+/).filter(Boolean).length;
+
+/** True for pages that should not be indexed yet: "General Post" entries or fewer than MIN_INDEX_WORDS words. */
+export const isThinPerspective = (item) =>
+  /^\s*general post\s*$/i.test(String(item.prompt || '')) || countWords(bodyOf(item)) < MIN_INDEX_WORDS;
+
+/**
+ * 3–4 other indexable venue reviews for the "More Places to Check Out" block,
+ * same city first, then the newest others. `candidates` must already be the
+ * public perspectives (hidden/removed posts filtered out by the caller).
+ */
+export function relatedPerspectives(candidates, item, id, limit = 4) {
+  const city = (parseVenueLocation(item.location) || {}).city;
+  const rows = [];
+  (candidates || []).forEach((c) => {
+    const cid = String(c._id || c.id || '');
+    if (!cid || cid === String(id) || isThinPerspective(c)) return;
+    const p = parseVenueLocation(c.location);
+    if (!p || !p.venue) return;
+    rows.push({
+      id: cid,
+      venue: clip(p.venue, 80),
+      cityState: p.cityState || p.city || null,
+      sameCity: Boolean(city && p.city && p.city.toLowerCase() === city.toLowerCase()),
+      at: validDate(c.createdAt || c.updatedAt) ? validDate(c.createdAt || c.updatedAt).getTime() : 0,
+    });
+  });
+  rows.sort((a, b) => (b.sameCity - a.sameCity) || (b.at - a.at));
+  return rows.slice(0, limit).map(({ id: rid, venue, cityState }) => ({
+    id: rid, venue, cityState, href: `/duma/${rid}`,
+    label: `${venue} Review${cityState ? ` — ${cityState}` : ''}`,
+  }));
+}
+
 // Public author label — never the email address itself
 export const publicAuthorName = (item) => {
   if (item.submitterDisplayName) return item.submitterDisplayName;
@@ -137,8 +179,10 @@ export function perspectiveSeo(item, id) {
     ...(modified ? { dateModified: modified.toISOString() } : {}),
   };
 
+  // "[Venue] Review — [City] | The Duma" (city only: the location field has no neighborhood)
+  const reviewName = venue ? `${venue} Review${place.city ? ` — ${place.city}` : ''}` : null;
   const title = venue
-    ? `${venue}${cityState ? ` (${cityState})` : ''} Review | ${BRAND}`
+    ? `${reviewName} | ${SECTION}`
     : `${clip(prompt, 60)} | ${BRAND}`;
   const description = clip(text, 155)
     || (venue ? `Read a community review of ${venue}${cityState ? ` in ${cityState}` : ''} on ${BRAND}.` : '');
@@ -156,7 +200,7 @@ export function perspectiveSeo(item, id) {
     jsonLd = {
       '@context': 'https://schema.org',
       '@type': 'Review',
-      name: title.replace(` | ${BRAND}`, ''),
+      name: reviewName,
       itemReviewed: {
         '@type': 'LocalBusiness',
         name: venue,
@@ -191,6 +235,7 @@ export function perspectiveSeo(item, id) {
     subtitle: venue ? prompt : null,
     place: venue ? place : null,
     rating,
+    thin: isThinPerspective(item),
     canonical: url,
     text,
     jsonLd: JSON.stringify(jsonLd).replace(/</g, '\\u003c'),

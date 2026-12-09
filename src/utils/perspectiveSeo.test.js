@@ -1,4 +1,4 @@
-import { normalizeRating, parseVenueLocation, perspectiveSeo } from './perspectiveSeo.mjs';
+import { isThinPerspective, normalizeRating, parseVenueLocation, perspectiveSeo, relatedPerspectives } from './perspectiveSeo.mjs';
 
 describe('parseVenueLocation', () => {
   test.each([
@@ -40,7 +40,7 @@ describe('perspectiveSeo', () => {
 
   test('venue title, headings and Review JSON-LD when there is a location', () => {
     const seo = perspectiveSeo({ ...base, location: 'Las Flamas Mexican Kitchen, 13937 North Central Expressway, Dallas, Texas, United States' }, base._id);
-    expect(seo.title).toBe('Las Flamas Mexican Kitchen (Dallas, TX) Review | The Majorities');
+    expect(seo.title).toBe('Las Flamas Mexican Kitchen Review — Dallas | The Duma');
     expect(seo.description).toBe('Great tacos. And a DJ.');
     expect(seo.heading).toBe('Las Flamas Mexican Kitchen');
     expect(seo.subtitle).toBe(base.prompt);
@@ -58,7 +58,7 @@ describe('perspectiveSeo', () => {
 
   test('venue without city/state', () => {
     const seo = perspectiveSeo({ ...base, location: 'Café Kitsuné, 51 Galerie de Montpensier, Paris, France' }, base._id);
-    expect(seo.title).toBe('Café Kitsuné Review | The Majorities');
+    expect(seo.title).toBe('Café Kitsuné Review | The Duma');
   });
 
   test('falls back to the prompt when there is no venue', () => {
@@ -111,5 +111,34 @@ describe('star ratings', () => {
     const ld = JSON.parse(perspectiveSeo({ ...venuePost, location: 'Dallas, TX, USA', rating: 5 }, venuePost._id).jsonLd);
     expect(ld['@type']).toBe('Article');
     expect(ld).not.toHaveProperty('reviewRating');
+  });
+});
+
+describe('thin pages', () => {
+  const words = (n) => Array.from({ length: n }, (_, i) => `word${i}`).join(' ');
+  test('fewer than 150 words or a "General Post" is thin', () => {
+    expect(isThinPerspective({ prompt: 'Best bar?', response: words(149) })).toBe(true);
+    expect(isThinPerspective({ prompt: 'Best bar?', response: words(150) })).toBe(false);
+    expect(isThinPerspective({ prompt: ' General Post ', response: words(400) })).toBe(true);
+  });
+  test('perspectiveSeo reports thin', () => {
+    expect(perspectiveSeo({ _id: 'a'.repeat(24), prompt: 'Best bar?', response: 'Short.' }, 'a'.repeat(24)).thin).toBe(true);
+  });
+});
+
+describe('relatedPerspectives', () => {
+  const long = Array.from({ length: 160 }, () => 'great').join(' ');
+  const post = (id, location, createdAt, response = long) => ({ _id: id, prompt: 'Best bar?', response, location, createdAt });
+  const current = post('1'.repeat(24), 'Bar A, 1 Main St, Dallas, TX 75201', '2026-01-01');
+  const others = [
+    post('2'.repeat(24), 'Bar B, 2 Main St, Plano, TX 75024', '2026-06-01'),
+    post('3'.repeat(24), 'Bar C, 3 Main St, Dallas, TX 75201', '2026-02-01'),
+    post('4'.repeat(24), 'Bar D, 4 Main St, Dallas, TX 75201', '2026-03-01', 'too short'),
+    post('5'.repeat(24), null, '2026-05-01'),
+  ];
+  test('same city first, skips itself, thin posts and posts without a venue', () => {
+    const rel = relatedPerspectives([current, ...others], current, current._id, 4);
+    expect(rel.map(r => r.venue)).toEqual(['Bar C', 'Bar B']);
+    expect(rel[0]).toMatchObject({ href: `/duma/${'3'.repeat(24)}`, label: 'Bar C Review — Dallas, TX' });
   });
 });

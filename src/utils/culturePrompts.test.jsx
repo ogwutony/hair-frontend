@@ -27,7 +27,7 @@ test('/culture lists the new questions first, numbered 1–10, and keeps the ori
 test.each(NEW_CULTURE_PROMPTS)('"$text" works with a venue, a rating and the /duma/:id SEO', ({ text }) => {
   const post = { _id: 'e'.repeat(24), prompt: text, response: 'Great spot.', createdAt: '2026-11-01T00:00:00Z', location: 'Topgolf, 8787 Park Ln, Dallas, TX 75231, USA', rating: 5 };
   const seo = perspectiveSeo(post, post._id);
-  expect(seo.title).toBe('Topgolf (Dallas, TX) Review | The Majorities');
+  expect(seo.title).toBe('Topgolf Review — Dallas | The Duma');
   expect(seo.heading).toBe('Topgolf');
   expect(seo.subtitle).toBe(text);
   expect(JSON.parse(seo.jsonLd).reviewRating.ratingValue).toBe(5);

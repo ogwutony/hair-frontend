@@ -72,3 +72,16 @@ test('a post without a location has no star picker and sends no rating', async (
   await waitFor(() => expect(onSaved).toHaveBeenCalled());
   expect(savedBody()).not.toHaveProperty('rating');
 });
+
+test('an author can add the venue name to an address-only location tag', async () => {
+  global.fetch = jest.fn(async () => ({ ok: true, status: 200, json: async () => ({}) }));
+  const onSaved = jest.fn();
+  const item = { _id: 'eeeeeeeeeeeeeeeeeeeeeeee', type: 'Culture', prompt: 'Prompt', response: 'Text', location: '7300 Lone Star Dr C150, Plano, TX 75024, USA' };
+  render(<EditDumaPostModal item={item} authToken="t" onClose={() => {}} onSaved={onSaved} />);
+  const field = screen.getByLabelText('Location');
+  expect(field).toHaveValue('7300 Lone Star Dr C150, Plano, TX 75024, USA');
+  fireEvent.change(field, { target: { value: "Gigi's Bar & Lounge, 7300 Lone Star Dr C150, Plano, TX 75024, USA" } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(onSaved).toHaveBeenCalled());
+  expect(savedBody().location).toBe("Gigi's Bar & Lounge, 7300 Lone Star Dr C150, Plano, TX 75024, USA");
+});

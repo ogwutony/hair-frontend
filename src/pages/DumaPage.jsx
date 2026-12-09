@@ -16,7 +16,6 @@ import { EditDumaPostModal } from '../components/EditDumaPostModal';
 import { ImageLightbox, sizedImageUrl } from '../components/ImageLightbox';
 import { useModeration } from '../utils/moderation';
 import { isPersistedDumaId, fetchDumaFeed } from '../utils/dumaApi';
-import { EzoicAd, DUMA_AD_PLACEHOLDER_START, DUMA_AD_EVERY_N_POSTS, DUMA_AD_MAX_SLOTS } from '../components/EzoicAd';
 import { focusPosition, getFocus, isVideoMediaUrl, stripFocus } from '../utils/mediaFocus';
 
 // Only index public post content and location tags, never private partner fields.
@@ -715,8 +714,6 @@ Want The Majorities to review your restaurant, bar, event, or product?{' '}
 ) : (
 culturalItems.map((item, index) => {
 const itemId = item._id || item.id;
-const adSlotIndex = Math.floor((index + 1) / DUMA_AD_EVERY_N_POSTS) - 1;
-const showAdAfter = (index + 1) % DUMA_AD_EVERY_N_POSTS === 0 && index + 1 < culturalItems.length && adSlotIndex < DUMA_AD_MAX_SLOTS;
 // Dynamically recalculate rank badge from stored score to always reflect correct tier
 const verifiedRank = item.rankScore ? getRankTitle(item.rankScore) : (item.submitterRank || "Comrade");
 
@@ -809,7 +806,6 @@ Yes: {voteCount(item, 'yes')} | No: {voteCount(item, 'no')} | Abstain: {voteCoun
 )}
 {renderCommentSection(item, itemId)}
 </div>
-{showAdAfter && <EzoicAd placeholderId={DUMA_AD_PLACEHOLDER_START + adSlotIndex} />}
 </React.Fragment>
 );
 })

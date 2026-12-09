@@ -28,7 +28,7 @@ export function AboutPage() {
       <Helmet>
         <title>About Our Hair Care &amp; Skincare | The Majorities</title>
         <meta name="description" content="Learn about The Majorities, a Texas-founded multicultural hair care and skincare brand creating everyday shampoos, conditioners, oils, and facial care." />
-        <link rel="canonical" href="https://themajorities.com/about" />
+        <link rel="canonical" href="https://community.themajorities.com/about" />
       </Helmet>
 
       {/* Hero */}

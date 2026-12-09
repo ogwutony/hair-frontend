@@ -4,7 +4,10 @@
 const fs = require('fs');
 const path = require('path');
 
-const SITE = 'https://themajorities.com';
+// The Duma / community app lives here. themajorities.com is the Shopify store (its own sitemap + robots),
+// and it redirects /duma to this host, so every canonical, sitemap and IndexNow URL must use this one.
+const SITE = 'https://community.themajorities.com';
+const STORE_SITE = 'https://themajorities.com';
 const BACKEND_URL = (process.env.BACKEND_URL || process.env.REACT_APP_BACKEND_URL || 'https://hair-backend-1.onrender.com').replace(/\/+$/, '');
 const API_TIMEOUT_MS = Number(process.env.PRERENDER_API_TIMEOUT_MS || 3500);
 const DUMA_CACHE_MS = 5 * 60 * 1000;
@@ -83,6 +86,7 @@ const STATIC_PAGES = [
   { loc: '/duma', changefreq: 'hourly', priority: '0.9' },
   { loc: '/perspectives', changefreq: 'hourly', priority: '0.8' },
   { loc: '/about', changefreq: 'monthly', priority: '0.7' },
+  { loc: '/guidelines', changefreq: 'monthly', priority: '0.5' },
   { loc: '/recommend', changefreq: 'weekly', priority: '0.6' },
   { loc: '/partner', changefreq: 'monthly', priority: '0.6' },
   { loc: '/contact', changefreq: 'yearly', priority: '0.5' },
@@ -91,9 +95,16 @@ const STATIC_PAGES = [
   { loc: '/TermsofService', changefreq: 'yearly', priority: '0.3' },
 ];
 
-function sitemapUrls(items) {
+// Shared with the React page and api/render.js (ES module → loaded with import()).
+let seoModule;
+const loadSeo = () => (seoModule ||= import('../../src/utils/perspectiveSeo.mjs'));
+
+// Thin pages (< MIN_INDEX_WORDS words, or "General Post") are noindexed by api/render.js,
+// so they are left out of the sitemap and IndexNow submissions too.
+async function sitemapUrls(items) {
+  const { isThinPerspective } = await loadSeo();
   const urls = STATIC_PAGES.map(u => ({ ...u }));
-  publicPerspectives(items).forEach(item => {
+  publicPerspectives(items).filter(item => !isThinPerspective(item)).forEach(item => {
     const d = itemDate(item);
     urls.push({ loc: `/duma/${itemId(item)}`, changefreq: 'weekly', priority: '0.6', lastmod: d ? d.toISOString().slice(0, 10) : undefined, date: d });
   });
@@ -104,7 +115,7 @@ function sitemapUrls(items) {
 const INDEXNOW_KEY = process.env.INDEXNOW_KEY || '34a5fcd1bc17d8d53d2139ff6af1d4d3';
 
 module.exports = {
-  STATIC_PAGES, sitemapUrls, INDEXNOW_KEY,
-  SITE, BACKEND_URL, escapeHtml, clip, readBuildFile, fetchDuma, itemId, isPublicId,
+  STATIC_PAGES, sitemapUrls, loadSeo, INDEXNOW_KEY,
+  SITE, STORE_SITE, BACKEND_URL, escapeHtml, clip, readBuildFile, fetchDuma, itemId, isPublicId,
   publicPerspectives, publicRecommendations, authorName, itemDate,
 };

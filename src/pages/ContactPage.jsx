@@ -14,7 +14,7 @@ export const ContactPage = () => (
     <Helmet>
       <title>Contact Us | The Majorities</title>
       <meta name="description" content="Contact The Majorities (Majority Hair Solution LLC) in Fort Worth, Texas — email, phone and mailing address for orders, partnerships and press." />
-      <link rel="canonical" href="https://themajorities.com/contact" />
+      <link rel="canonical" href="https://community.themajorities.com/contact" />
     </Helmet>
     <h1 style={{ fontSize: '32px', fontWeight: '700', marginBottom: '8px' }}>Contact Us</h1>
     <p style={{ color: '#555' }}>Questions about an order, a product, partnerships, advertising or press? We’re happy to help.</p>

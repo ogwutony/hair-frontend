@@ -31,6 +31,7 @@ import { TermsOfServicePage } from './pages/TermsOfServicePage';
 import { PrivacyPolicyPage } from './pages/PrivacyPolicyPage';
 import { ReturnPolicyPage } from './pages/ReturnPolicyPage';
 import { AboutPage } from './pages/AboutPage';
+import { GuidelinesPage } from './pages/GuidelinesPage';
 import { ContactPage } from './pages/ContactPage';
 import { PerspectiveDetailPage } from './pages/PerspectiveDetailPage';
 import { MessagesPage } from './pages/MessagesPage';
@@ -359,12 +360,14 @@ export default function App() {
                         <Route path="/returns" element={<ReturnPolicyPage />} />
           <Route path="/privacy" element={<PrivacyPolicyPage />} />
               <Route path="/about" element={<AboutPage />} />
+          <Route path="/guidelines" element={<GuidelinesPage />} />
           <Route path="/contact" element={<ContactPage />} />
         </Routes>
         {/* Community Guidelines must be accepted after login */}
         {isLoggedIn && <TermsGate userEmail={userEmail} authToken={authToken} onDecline={handleLogout} />}
         <footer style={{ marginTop: '60px', padding: '20px 60px', borderTop: '1px solid #eee', display: 'flex', justifyContent: 'center', flexWrap: 'wrap', gap: '20px 30px', fontSize: '12px' }}>
           <Link to="/about" style={{ color: '#666', textDecoration: 'none' }}>About</Link>
+          <Link to="/guidelines" style={{ color: '#666', textDecoration: 'none' }}>Community Guidelines</Link>
           <Link to="/contact" style={{ color: '#666', textDecoration: 'none' }}>Contact</Link>
           <Link to="/TermsofService" style={{ color: '#666', textDecoration: 'none' }}>Terms of Service</Link>
           <Link to="/privacy" style={{ color: '#666', textDecoration: 'none' }}>Privacy Policy</Link>

@@ -30,7 +30,7 @@ module.exports = async (req, res) => {
   const since = Date.now() - hours * 3600 * 1000;
 
   const items = await fetchDuma();
-  const urls = sitemapUrls(items)
+  const urls = (await sitemapUrls(items))
     .filter(u => all || (u.date && u.date.getTime() >= since))
     .map(u => SITE + u.loc);
 

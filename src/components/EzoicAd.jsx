@@ -31,4 +31,4 @@ export const EzoicAd = ({ placeholderId }) => {
 // Ezoic in-content placeholder IDs used in the Duma feed (create these in the Ezoic dashboard).
 export const DUMA_AD_PLACEHOLDER_START = 101;
 export const DUMA_AD_EVERY_N_POSTS = 3;
-export const DUMA_AD_MAX_SLOTS = 10;
+export const DUMA_AD_MAX_SLOTS = 4;

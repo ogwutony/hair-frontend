@@ -117,8 +117,13 @@ const bodyOf = (item) => item.response || item.reason || item.desc || '';
 export const countWords = (text) => String(text || '').trim().split(/\s+/).filter(Boolean).length;
 
 /** True for pages that should not be indexed yet: "General Post" entries or fewer than MIN_INDEX_WORDS words. */
-export const isThinPerspective = (item) =>
-  /^\s*general post\s*$/i.test(String(item.prompt || '')) || countWords(bodyOf(item)) < MIN_INDEX_WORDS;
+export const isThinPerspective = (item) => {
+  // "General Post" only counts as generic when there is no venue to title the page with
+  // (a venue review whose prompt happens to be "General Post" is titled by its venue).
+  const place = parseVenueLocation(item.location);
+  const genericTitle = /^\s*general post\s*$/i.test(String(item.prompt || '')) && !(place && place.venue);
+  return genericTitle || countWords(bodyOf(item)) < MIN_INDEX_WORDS;
+};
 
 /**
  * 3–4 other indexable venue reviews for the "More Places to Check Out" block,

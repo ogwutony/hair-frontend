@@ -5,7 +5,6 @@ import { DumaPage } from './DumaPage';
 
 jest.mock('../utils/useIsMobile', () => ({ useIsMobile: () => false }));
 jest.mock('../utils/moderation', () => ({ ...jest.requireActual('../utils/moderation'), useModeration: () => ({ isHiddenItem: () => false, isBlocked: () => false, hidden: [] }) }));
-jest.mock('../components/EzoicAd', () => ({ EzoicAd: () => null }));
 const response = (data, status = 200) => ({ ok: status === 200, status, json: async () => data });
 const show = (view = 'recommendations', props = {}) => render(<HelmetProvider><MemoryRouter initialEntries={[`/duma?view=${view}`]}><DumaPage items={[]} authToken="test-token" {...props} /></MemoryRouter></HelmetProvider>);
 let errorLog;

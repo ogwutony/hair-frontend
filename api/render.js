@@ -29,44 +29,66 @@ const starsHtml = (rating, size = 14) => (rating
 
 const wrap = (inner) => `<div style="max-width:1100px;margin:0 auto;padding:40px 20px;font-family:Inter,-apple-system,sans-serif;color:#222;line-height:1.6">${inner}</div>`;
 
-function perspectiveCard(item, normalizeRating) {
+// One post in a list. The headline and the link both name the venue (and neighborhood),
+// so every link into a review tells Google what the page is about.
+function perspectiveCard(item, seoLib, { snippet = 600 } = {}) {
+  const { normalizeRating, perspectivePath, perspectiveLinkText, parseVenueLocation, placeLabel } = seoLib;
   const stars = starsHtml(normalizeRating(item.rating), 13);
-  const id = itemId(item);
+  const href = perspectivePath(item);
+  const place = parseVenueLocation(item.location);
+  const headline = place && place.venue ? `${place.venue}${placeLabel(place) ? ` — ${placeLabel(place)}` : ''}` : (item.prompt || 'A perspective from The Majorities');
   const d = itemDate(item);
   return `<article style="border:1px solid #eee;border-radius:24px;padding:24px;margin-bottom:20px">
-<h3 style="margin:0 0 6px;color:#555"><a href="/duma/${esc(id)}" style="color:inherit">${esc(item.prompt || 'A perspective from The Majorities')}</a></h3>
+<h3 style="margin:0 0 6px;color:#333"><a href="${esc(href)}" style="color:inherit">${esc(headline)}</a></h3>
 <p style="margin:0 0 8px;font-size:13px;color:#888">By ${esc(authorName(item))}${d ? ` · <time datetime="${d.toISOString()}">${d.toISOString().slice(0, 10)}</time>` : ''}${item.location ? ` · ${esc(item.location)}` : ''}</p>
-${stars ? `<p style="margin:0 0 8px">${stars}</p>` : ''}<p style="margin:0">${esc(clip(item.response || item.reason || item.desc, 600))}</p>
+${stars ? `<p style="margin:0 0 8px">${stars}</p>` : ''}${place && place.venue && item.prompt ? `<p style="margin:0 0 8px;color:#555;font-style:italic">${esc(item.prompt)}</p>` : ''}<p style="margin:0 0 8px">${esc(clip(item.response || item.reason || item.desc, snippet))}</p>
+<p style="margin:0"><a href="${esc(href)}" style="font-weight:600;color:#1f4f99">${esc(perspectiveLinkText(item))}</a></p>
 </article>`;
+}
+
+// "Browse by neighborhood / city / topic" link lists
+function hubLinksHtml(hubs, { exclude } = {}) {
+  const groups = [['area', 'Browse by neighborhood'], ['city', 'Browse by city'], ['topic', 'Browse by vibe']];
+  return groups.map(([kind, label]) => {
+    const list = hubs.filter(h => h.kind === kind && h.slug !== exclude);
+    if (!list.length) return '';
+    return `<nav aria-label="${label}" style="margin:0 0 14px"><h2 style="font-size:1em;margin:0 0 6px">${label}</h2><p style="margin:0;line-height:2">${
+      list.map(h => `<a href="${esc(h.path)}" style="display:inline-block;margin-right:14px;color:#1f4f99">${esc(kind === 'topic' ? h.heading : h.heading.replace(/ (Nightlife, )?Bars, Clubs & Restaurants| Nightlife, Bars & Restaurants/, ''))}</a>`).join('')
+    }</p></nav>`;
+  }).join('');
+}
+
+function storeCalloutHtml(seoLib, where) {
+  const c = seoLib.STORE_CALLOUT;
+  return `<aside style="margin:28px 0;padding:16px 20px;border-radius:16px;background:#f4f8f6;border:1px solid #dfeae4"><p style="margin:0">${esc(c.lead(where))} <a href="${esc(c.href)}" style="font-weight:600;color:#1f5a46">${esc(c.linkText)}</a>${esc(c.tail)}</p></aside>`;
 }
 
 async function dumaPage({ perspectivesOnly }) {
   const items = await fetchDuma();
-  const perspectives = publicPerspectives(items).slice(0, 60);
-  const { normalizeRating, isThinPerspective } = await loadPerspectiveSeo();
+  const all = publicPerspectives(items);
+  const perspectives = all.slice(0, 60);
+  const seoLib = await loadPerspectiveSeo();
+  const { isThinPerspective, perspectivePath, dumaHubs } = seoLib;
+  const hubs = dumaHubs(all);
   // Only pages that are indexable go into the ItemList
   const listed = perspectives.filter(p => !isThinPerspective(p));
-  const itemList = listed.length ? { '@context': 'https://schema.org', '@type': 'ItemList', name: perspectivesOnly ? 'Perspectives' : 'The Duma', itemListElement: listed.slice(0, 30).map((p, i) => ({ '@type': 'ListItem', position: i + 1, url: `${SITE}/duma/${itemId(p)}`, name: clip(p.prompt || 'A perspective from The Majorities', 100) })) } : null;
-  // Economics (recommendations, partners, influencers, marketplace) is members-only, so only Culture is pre-rendered
-  const recs = [];
-  const heading = perspectivesOnly ? 'Perspectives' : "The Majorities' Duma";
+  const itemList = listed.length ? { '@context': 'https://schema.org', '@type': 'ItemList', name: perspectivesOnly ? 'Perspectives' : 'Dallas Nightlife, Bar & Restaurant Reviews', itemListElement: listed.slice(0, 30).map((p, i) => ({ '@type': 'ListItem', position: i + 1, url: `${SITE}${perspectivePath(p)}`, name: clip(p.prompt || 'A perspective from The Majorities', 100) })) } : null;
+  const heading = perspectivesOnly ? 'Perspectives' : 'Dallas Nightlife, Bar & Restaurant Reviews — The Duma';
   const intro = perspectivesOnly
     ? 'Perspectives on beauty, culture and identity from The Majorities community.'
-    : 'Community recommendations, partnerships, and cultural contributions — vote to shape The Majorities.';
-  let body = `<h1 style="font-size:1.5em;margin-bottom:6px">${heading}</h1><p style="color:#666">${intro}</p>`;
+    : 'Honest community reviews of Dallas bars, clubs, lounges and restaurants — cover charges, dress codes, music (Afrobeats, hip-hop, Latin, country) and the vibe — from Deep Ellum, Uptown, Bishop Arts and Lower Greenville to Addison, Fort Worth and Austin. Members also vote on product recommendations and partners.';
+  let body = `<h1 style="font-size:1.5em;margin-bottom:6px">${esc(heading)}</h1><p style="color:#666">${esc(intro)}</p>`;
+  if (hubs.length) body += `<section style="margin:20px 0 10px">${hubLinksHtml(hubs)}</section>`;
   body += perspectives.length
-    ? `<section><h2 style="font-size:1.2em">Latest perspectives</h2>${perspectives.map(i => perspectiveCard(i, normalizeRating)).join('')}</section>`
+    ? `<section><h2 style="font-size:1.2em">Latest reviews</h2>${perspectives.map(i => perspectiveCard(i, seoLib)).join('')}</section>`
     : '<p>Perspectives from our community are loading. <a href="/about">Learn about The Majorities</a>.</p>';
-  if (recs.length) {
-    body += `<section><h2 style="font-size:1.2em">Community product recommendations</h2><ul>${recs.map(r =>
-      `<li><strong>${esc(r.name || r.product || 'Recommendation')}</strong>${r.company ? ` by ${esc(r.company)}` : ''}${r.reason ? ` — ${esc(clip(r.reason, 240))}` : ''}</li>`).join('')}</ul></section>`;
-  }
+  if (!perspectivesOnly) body += storeCalloutHtml(seoLib, 'Dallas');
   body += '<p><a href="/signup">Join The Majorities</a> to vote, share your perspective, and message members.</p>';
   return {
-    title: perspectivesOnly ? 'Perspectives | The Majorities' : 'The Duma | The Majorities',
+    title: perspectivesOnly ? 'Perspectives | The Majorities' : 'Dallas Nightlife, Bar & Restaurant Reviews | The Duma',
     description: perspectivesOnly
       ? 'Read perspectives on beauty, culture and identity shared by The Majorities community.'
-      : 'The Majorities Duma — explore culture, recommendations, and perspectives from our community.',
+      : 'Community reviews of Dallas bars, clubs, lounges and restaurants: cover charges, dress codes, music and vibe in Deep Ellum, Uptown, Addison, Fort Worth and Austin.',
     // /perspectives lists the same posts as /duma, so it names /duma as the original
     canonical: '/duma',
     html: wrap(body),
@@ -75,34 +97,65 @@ async function dumaPage({ perspectivesOnly }) {
   };
 }
 
-async function perspectivePage(id) {
+// /duma/deep-ellum, /duma/addison, /duma/country-bars-and-dance-halls …
+async function hubPage(slug) {
+  const items = await fetchDuma();
+  if (!items) return { status: 503, noCache: true, title: 'The Duma | The Majorities', description: DEFAULT_DESC, canonical: `/duma/${slug}`, html: wrap('<p>Loading reviews…</p><p><a href="/duma">Browse the Duma</a></p>') };
+  const seoLib = await loadPerspectiveSeo();
+  const hubs = seoLib.dumaHubs(publicPerspectives(items));
+  const hub = hubs.find(h => h.slug === slug);
+  if (!hub) return null;
+  const body = `<p style="font-size:13px"><a href="/duma">The Duma</a> › ${esc(hub.where || hub.name)}</p>
+<h1 style="font-size:28px;line-height:1.3;margin-bottom:6px">${esc(hub.heading)}</h1><p style="color:#555">${esc(hub.intro)}</p>
+<section>${hub.items.map(i => perspectiveCard(i, seoLib, { snippet: 320 })).join('')}</section>
+${storeCalloutHtml(seoLib, hub.kind === 'topic' ? hub.where.split(/,| &/)[0] : hub.kind === 'area' ? hub.name : hub.city)}
+<section style="margin-top:28px;border-top:1px solid #eee;padding-top:18px">${hubLinksHtml(hubs, { exclude: hub.slug })}</section>`;
+  return {
+    ...(hub.indexable ? {} : { noindex: true }),
+    title: hub.title, description: hub.description, canonical: hub.path,
+    html: wrap(body).replace('max-width:1100px', 'max-width:860px'),
+    extraHead: `<script data-rh="true" type="application/ld+json">${seoLib.hubJsonLd(hub)}</script>`, ttl: 300,
+  };
+}
+
+async function perspectivePage(id, requestedPath) {
   const items = await fetchDuma();
   // Backend unreachable (e.g. Render cold start): answer 503 + no-store so Google retries later
   // instead of indexing and caching a placeholder page.
   if (!items) return { status: 503, noCache: true, title: 'Perspective | The Majorities', description: DEFAULT_DESC, canonical: `/duma/${id}`, html: wrap('<p>Loading perspective…</p><p><a href="/duma">Browse the Duma</a></p>') };
   const item = publicPerspectives(items).find(i => itemId(i) === id);
   if (!item) return { status: 404, noindex: true, title: 'Perspective not found | The Majorities', description: DEFAULT_DESC, html: wrap('<h1>This perspective isn’t available</h1><p><a href="/duma">Browse the Duma</a></p>'), ttl: 60 };
-  const { perspectiveSeo, relatedPerspectives } = await loadPerspectiveSeo();
+  const seoLib = await loadPerspectiveSeo();
+  const { perspectiveSeo, relatedPerspectives, dumaHubs, hubsForPost, postBreadcrumbJsonLd } = seoLib;
   const seo = perspectiveSeo(item, id);
+  // Old /duma/<id> links and outdated slugs → one permanent URL
+  if (requestedPath !== seo.path) return { redirect: seo.path };
   const related = relatedPerspectives(publicPerspectives(items), item, id, 4);
+  const postHubs = hubsForPost(dumaHubs(publicPerspectives(items)), id);
+  const mainHub = postHubs.find(h => h.kind === 'area') || postHubs.find(h => h.kind === 'city') || null;
+  const hubLinks = postHubs.length
+    ? `<p style="margin:24px 0 0;font-size:15px"><strong>More like this:</strong> ${postHubs.map(h => `<a href="${esc(h.path)}" style="margin-right:12px">${esc(h.heading)}</a>`).join('')}</p>`
+    : '';
   const relatedHtml = related.length
     ? `<section aria-labelledby="more-places" style="margin-top:36px;border-top:1px solid #eee;padding-top:20px"><h2 id="more-places" style="font-size:20px">More Places to Check Out</h2><ul style="padding-left:20px">${related.map(r => `<li style="margin-bottom:6px"><a href="${esc(r.href)}">${esc(r.label)}</a></li>`).join('')}</ul></section>`
     : '';
   const created = item.createdAt ? new Date(item.createdAt) : itemDate(item);
   const hasDate = created && !Number.isNaN(created.getTime());
   const subtitle = seo.subtitle ? `<h2 style="font-size:18px;line-height:1.4;color:#555;font-weight:500;margin:0 0 10px">${esc(seo.subtitle)}</h2>` : '';
-  const body = `<p style="font-size:13px"><a href="/duma">← The Duma</a></p>
+  const crumbs = `<p style="font-size:13px"><a href="/duma">The Duma</a>${mainHub ? ` › <a href="${esc(mainHub.path)}">${esc(mainHub.where || mainHub.name)}</a>` : ''}</p>`;
+  const body = `${crumbs}
 <article><h1 style="font-size:28px;line-height:1.3">${esc(seo.heading)}</h1>${subtitle}${seo.rating ? `<p style="margin:0 0 12px">${starsHtml(seo.rating, 18)}</p>` : ''}
 <p style="color:#888;font-size:13px">By ${esc(authorName(item))}${hasDate ? ` · <time datetime="${created.toISOString()}">${created.toISOString().slice(0, 10)}</time>` : ''}${item.location ? ` · ${esc(item.location)}` : ''}</p>
 <div style="font-size:17px;line-height:1.75;white-space:pre-wrap">${esc(seo.text)}</div></article>
+${hubLinks}${seo.place ? storeCalloutHtml(seoLib, mainHub && mainHub.kind === 'area' ? mainHub.name : seo.place.city) : ''}
 <p><a href="/signup">Join The Majorities</a> to vote on perspectives and share your own.</p>${relatedHtml}`;
   return {
     // Thin pages stay reachable but are kept out of search (see MIN_INDEX_WORDS)
     ...(seo.thin ? { noindex: true } : {}),
-    title: seo.title, description: seo.description || DEFAULT_DESC, canonical: `/duma/${id}`,
+    title: seo.title, description: seo.description || DEFAULT_DESC, canonical: seo.path,
     ogType: 'article', html: wrap(body).replace('max-width:1100px', 'max-width:760px'),
     // data-rh lets react-helmet-async take this tag over on load instead of adding a duplicate
-    extraHead: `<script data-rh="true" type="application/ld+json">${seo.jsonLd}</script>`, ttl: 300,
+    extraHead: `<script data-rh="true" type="application/ld+json">${seo.jsonLd}</script>\n<script data-rh="true" type="application/ld+json">${postBreadcrumbJsonLd(seo, mainHub)}</script>`, ttl: 300,
   };
 }
 
@@ -172,8 +225,11 @@ module.exports = async (req, res) => {
     else if (key === '/duma' || key === '/legislature') page = await dumaPage({ perspectivesOnly: false });
     else if (key === '/perspectives') page = await dumaPage({ perspectivesOnly: true });
     else if (/^\/duma\/[^/]+$/.test(key)) {
-      const id = route.split('/')[2];
-      page = isPublicId(id) ? await perspectivePage(id) : { status: 404, noindex: true, ttl: 300 };
+      // /duma/<slug>-<id> is a post (a bare /duma/<id> redirects to its slug); anything else is a hub
+      const { idFromParam } = await loadPerspectiveSeo();
+      const id = idFromParam(key.split('/')[2]);
+      if (id && isPublicId(id)) page = await perspectivePage(id, key);
+      else page = (await hubPage(key.split('/')[2])) || { status: 404, noindex: true, title: 'Page not found | The Majorities', html: wrap('<h1>This page isn’t available</h1><p><a href="/duma">Browse the Duma</a></p>'), ttl: 300 };
     } else {
       page = await staticPage(key, host);
       if (page && !page.title) page.title = FALLBACK_TITLES[key];
@@ -183,6 +239,14 @@ module.exports = async (req, res) => {
   } catch (err) {
     console.error('[prerender] failed for', route, err);
     page = { ttl: 30 }; // plain shell — the React app still works
+  }
+
+  if (page.redirect) {
+    res.statusCode = 301;
+    res.setHeader('Location', page.redirect);
+    res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=3600');
+    res.end();
+    return;
   }
 
   res.statusCode = page.status || 200;

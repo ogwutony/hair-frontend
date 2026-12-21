@@ -1,4 +1,7 @@
-import { normalizeRating, parseVenueLocation, perspectiveSeo } from './perspectiveSeo.mjs';
+import {
+  dumaHubs, hubsForPost, idFromParam, neighborhoodOf, normalizeRating, parseVenueLocation, perspectiveLinkText,
+  perspectivePath, perspectiveSeo, placeLabel, relatedPerspectives, slugify,
+} from './perspectiveSeo.mjs';
 
 describe('parseVenueLocation', () => {
   test.each([
@@ -40,9 +43,11 @@ describe('perspectiveSeo', () => {
 
   test('venue title, headings and Review JSON-LD when there is a location', () => {
     const seo = perspectiveSeo({ ...base, location: 'Las Flamas Mexican Kitchen, 13937 North Central Expressway, Dallas, Texas, United States' }, base._id);
-    expect(seo.title).toBe('Las Flamas Mexican Kitchen (Dallas, TX) Review | The Majorities');
+    expect(seo.title).toBe('Las Flamas Mexican Kitchen (Dallas, TX) Review: Music, Food & Vibe');
     expect(seo.description).toBe('Great tacos. And a DJ.');
-    expect(seo.heading).toBe('Las Flamas Mexican Kitchen');
+    expect(seo.heading).toBe('Las Flamas Mexican Kitchen (Dallas, TX) Review');
+    expect(seo.path).toBe(`/duma/las-flamas-mexican-kitchen-dallas-review-${base._id}`);
+    expect(seo.canonical).toBe(`https://community.themajorities.com${seo.path}`);
     expect(seo.subtitle).toBe(base.prompt);
     const ld = JSON.parse(seo.jsonLd);
     expect(ld['@type']).toBe('Review');
@@ -58,7 +63,7 @@ describe('perspectiveSeo', () => {
 
   test('venue without city/state', () => {
     const seo = perspectiveSeo({ ...base, location: 'Café Kitsuné, 51 Galerie de Montpensier, Paris, France' }, base._id);
-    expect(seo.title).toBe('Café Kitsuné Review | The Majorities');
+    expect(seo.title).toBe('Café Kitsuné Review: Music, Food & Vibe | The Majorities');
   });
 
   test('falls back to the prompt when there is no venue', () => {
@@ -111,5 +116,107 @@ describe('star ratings', () => {
     const ld = JSON.parse(perspectiveSeo({ ...venuePost, location: 'Dallas, TX, USA', rating: 5 }, venuePost._id).jsonLd);
     expect(ld['@type']).toBe('Article');
     expect(ld).not.toHaveProperty('reviewRating');
+  });
+});
+
+describe('neighborhoods', () => {
+  test.each([
+    ['Cash Cow, 402 North Good-Latimer Expressway, Dallas, Texas, United States', 'Deep Ellum', 'Deep Ellum, Dallas'],
+    ['Nowhere Deep Ellum, 2826 Elm St, Dallas, TX 75226, USA', 'Deep Ellum', 'Deep Ellum, Dallas'],
+    ['Halcyon, 2900 Greenville Avenue, Dallas, Texas, United States', 'Lower Greenville', 'Lower Greenville, Dallas'],
+    ['Marlowe Lounge, 2912 McKinney Ave, Dallas, TX 75204', 'Uptown', 'Uptown, Dallas'],
+    ['Round Two, 821 W Davis St, Dallas, TX 75208, USA', 'Bishop Arts', 'Bishop Arts, Dallas'],
+    ['Crafty Crab, 340 Singleton Blvd, Dallas, TX 75212, USA', 'Trinity Groves', 'Trinity Groves, Dallas'],
+    ['Catbird, 1401 Elm St, Dallas, TX 75201, USA', 'Downtown Dallas', 'Downtown Dallas'],
+    ["Bronc's Tack Room, 115 W Exchange Ave, Fort Worth, TX 76164, USA", 'Fort Worth Stockyards', 'Fort Worth Stockyards'],
+    ['The Lucky Duck, 1300 E 6th St, Austin, TX 78702, USA', 'East Austin', 'East Austin'],
+    ['Avalon Lounge15107 Addison Rd, Addison, TX 75001', null, 'Addison, TX'],
+    ['Sporting Club, 2516 Florence St Ste C, Dallas, TX 75204, USA', null, 'Dallas, TX'],
+  ])('%s', (location, hood, label) => {
+    const place = parseVenueLocation(location);
+    expect((neighborhoodOf(place) || {}).name || null).toBe(hood);
+    expect(placeLabel(place)).toBe(label);
+  });
+});
+
+describe('keyword URLs and link text', () => {
+  const id = '6b15c3702bba8aa7be349902';
+  const cashCow = { _id: id, prompt: "What's your go-to date night spot?", location: 'Cash Cow, 402 North Good-Latimer Expressway, Dallas, Texas, United States', response: 'x' };
+
+  test('post path has venue, neighborhood, city and the id', () => {
+    expect(perspectivePath(cashCow)).toBe(`/duma/cash-cow-deep-ellum-dallas-review-${id}`);
+    // words already in the venue name are not repeated
+    expect(perspectivePath({ ...cashCow, location: 'Nowhere Deep Ellum, 2826 Elm St, Dallas, TX 75226, USA' })).toBe(`/duma/nowhere-deep-ellum-dallas-review-${id}`);
+    expect(perspectivePath({ ...cashCow, location: 'Mayfair Austin, 501 W 6th St Ste. 300, Austin, TX 78701, USA' })).toBe(`/duma/mayfair-austin-downtown-austin-review-${id}`);
+    // no venue: the prompt; "General Post" adds nothing
+    expect(perspectivePath({ ...cashCow, location: 'Dallas, TX, USA' })).toBe(`/duma/whats-your-go-to-date-night-spot-${id}`);
+    expect(perspectivePath({ _id: id, prompt: 'General Post' })).toBe(`/duma/${id}`);
+  });
+
+  test('idFromParam reads the id off the end; hub slugs have none', () => {
+    expect(idFromParam(`cash-cow-deep-ellum-dallas-review-${id}`)).toBe(id);
+    expect(idFromParam(id)).toBe(id);
+    expect(idFromParam('deep-ellum')).toBeNull();
+    expect(idFromParam(`x${id}`)).toBeNull();
+  });
+
+  test('slugify', () => {
+    expect(slugify("Kilmac’s & Soirée Café")).toBe('kilmacs-and-soiree-cafe');
+    expect(slugify('one two three four', 12)).toBe('one-two');
+  });
+
+  test('anchor text names the venue and neighborhood', () => {
+    expect(perspectiveLinkText(cashCow)).toBe('Read the Cash Cow Deep Ellum review →');
+    expect(perspectiveLinkText({ ...cashCow, location: 'The Betty, 510 Rio Grande St, Austin, TX 78701, USA' })).toBe('Read The Betty Downtown Austin review →');
+    expect(perspectiveLinkText({ ...cashCow, location: 'Dallas, TX, USA' })).toBe("Read the full answer: What's your go-to date night spot? →");
+    expect(perspectiveLinkText({ prompt: 'General Post' })).toBe('Read the full post →');
+  });
+
+  test('titles name the neighborhood and what the review covers, within 70 characters', () => {
+    const seo = perspectiveSeo({ ...cashCow, response: 'No cover before 10, the dress code is strict, and the DJ played Afrobeats.' }, id);
+    expect(seo.title).toBe('Cash Cow (Deep Ellum, Dallas) Review: Cover, Dress Code & Vibe');
+    expect(seo.title.length).toBeLessThanOrEqual(70);
+    expect(perspectiveSeo({ ...cashCow, response: 'Nice place.' }, id).title).toBe('Cash Cow (Deep Ellum, Dallas) Review | The Majorities');
+  });
+
+  test('related links use the keyword URL', () => {
+    const long = 'word '.repeat(160);
+    const other = { _id: 'c'.repeat(24), location: 'Armoury D.E., 2714 Elm St, Dallas, TX 75226, USA', response: long };
+    expect(relatedPerspectives([other], cashCow, id)).toEqual([
+      { id: other._id, venue: 'Armoury D.E.', cityState: 'Deep Ellum, Dallas', href: `/duma/armoury-d-e-deep-ellum-dallas-review-${other._id}`, label: 'Armoury D.E. Review — Deep Ellum, Dallas' },
+    ]);
+  });
+});
+
+describe('dumaHubs', () => {
+  const long = 'We went for the music and drinks. '.repeat(30);
+  const post = (n, location, extra = {}) => ({ _id: String(n).repeat(24).slice(0, 24), prompt: "Share your top bar or cocktail lounge recommendation.", location, response: long, createdAt: `2026-11-0${n}T00:00:00Z`, ...extra });
+  const posts = [
+    post(1, 'Nowhere Deep Ellum, 2826 Elm St, Dallas, TX 75226, USA'),
+    post(2, 'Armoury D.E., 2714 Elm St, Dallas, TX 75226, USA'),
+    post(3, 'Avalon Lounge15107 Addison Rd, Addison, TX 75001', { prompt: "What's your go-to date night spot?" }),
+    post(4, 'Mavericks Dance Hall, 5866 Grandscape Blvd, The Colony, TX 75056'),
+    post(5, "Cowboys Dancehall Dallas, 10310 Technology Boulevard, Dallas, Texas, United States"),
+    post(6, 'Dallas, TX, USA'), // no venue: never in a hub
+  ];
+  const hubs = dumaHubs(posts);
+  const bySlug = Object.fromEntries(hubs.map(h => [h.slug, h]));
+
+  test('builds neighborhood, city and topic hubs with at least two posts', () => {
+    expect(Object.keys(bySlug).sort()).toEqual(['bars-and-lounges', 'country-bars-and-dance-halls', 'dallas', 'deep-ellum']);
+    expect(bySlug['deep-ellum']).toMatchObject({ kind: 'area', path: '/duma/deep-ellum', heading: 'Deep Ellum Bars, Clubs & Restaurants (Dallas)', indexable: true });
+    expect(bySlug['deep-ellum'].items.map(i => i._id[0])).toEqual(['2', '1']); // newest first
+    expect(bySlug.dallas.heading).toBe('Dallas Nightlife, Bars & Restaurants');
+    expect(bySlug['country-bars-and-dance-halls'].heading).toBe('Country Bars & Dance Halls in Dallas & The Colony');
+    hubs.forEach(h => expect(h.title.length).toBeLessThanOrEqual(70));
+  });
+
+  test('hubs made only of short posts are not indexable', () => {
+    const short = posts.map(p => ({ ...p, response: 'Short.' }));
+    expect(dumaHubs(short).every(h => !h.indexable)).toBe(true);
+  });
+
+  test('hubsForPost lists the area first', () => {
+    expect(hubsForPost(hubs, posts[0]._id).map(h => h.slug)).toEqual(['deep-ellum', 'dallas', 'bars-and-lounges']);
   });
 });

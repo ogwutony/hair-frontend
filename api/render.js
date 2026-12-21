@@ -29,69 +29,73 @@ const starsHtml = (rating, size = 14) => (rating
 
 const wrap = (inner) => `<div style="max-width:1100px;margin:0 auto;padding:40px 20px;font-family:Inter,-apple-system,sans-serif;color:#222;line-height:1.6">${inner}</div>`;
 
-// One post in a list. The headline and the link both name the venue (and neighborhood),
-// so every link into a review tells Google what the page is about.
-function perspectiveCard(item, seoLib, { snippet = 600 } = {}) {
-  const { normalizeRating, perspectivePath, perspectiveLinkText, parseVenueLocation, placeLabel } = seoLib;
-  const stars = starsHtml(normalizeRating(item.rating), 13);
+// One post in the grid, like the React ReviewCard: photo, the venue name as an <h3> link to
+// the review, then "Neighborhood · ★ 5.0" (and a short excerpt on hub pages).
+function gridCardHtml(item, seoLib, { excerpt = 0 } = {}) {
+  const { normalizeRating, perspectivePath, parseVenueLocation, shortPlace, cardImage } = seoLib;
   const href = perspectivePath(item);
   const place = parseVenueLocation(item.location);
-  const headline = place && place.venue ? `${place.venue}${placeLabel(place) ? ` — ${placeLabel(place)}` : ''}` : (item.prompt || 'A perspective from The Majorities');
-  const d = itemDate(item);
-  return `<article style="border:1px solid #eee;border-radius:24px;padding:24px;margin-bottom:20px">
-<h3 style="margin:0 0 6px;color:#333"><a href="${esc(href)}" style="color:inherit">${esc(headline)}</a></h3>
-<p style="margin:0 0 8px;font-size:13px;color:#888">By ${esc(authorName(item))}${d ? ` · <time datetime="${d.toISOString()}">${d.toISOString().slice(0, 10)}</time>` : ''}${item.location ? ` · ${esc(item.location)}` : ''}</p>
-${stars ? `<p style="margin:0 0 8px">${stars}</p>` : ''}${place && place.venue && item.prompt ? `<p style="margin:0 0 8px;color:#555;font-style:italic">${esc(item.prompt)}</p>` : ''}<p style="margin:0 0 8px">${esc(clip(item.response || item.reason || item.desc, snippet))}</p>
-<p style="margin:0"><a href="${esc(href)}" style="font-weight:600;color:#1f4f99">${esc(perspectiveLinkText(item))}</a></p>
+  const heading = place && place.venue ? place.venue : clip(item.prompt || 'A perspective from The Majorities', 60);
+  const where = shortPlace(place);
+  const rating = normalizeRating(item.rating);
+  const img = cardImage(item, 720);
+  const meta = [where ? esc(where) : '', rating ? `<span aria-label="Rated ${rating} out of 5">★ ${rating.toFixed(1)}</span>` : ''].filter(Boolean).join(' · ');
+  return `<article style="min-width:0">
+<a href="${esc(href)}" tabindex="-1" aria-hidden="true" style="display:block;aspect-ratio:4/5;border-radius:8px;overflow:hidden;background:#f5f5f5">${img ? `<img src="${esc(img.src)}" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover;object-position:${esc(img.position)};display:block">` : ''}</a>
+<h3 style="margin:12px 0 2px;font-size:15px;font-weight:500"><a href="${esc(href)}" style="color:#000;text-decoration:none">${esc(heading)}</a></h3>
+${meta ? `<p style="margin:0;font-size:13px;color:#666">${meta}</p>` : ''}${excerpt ? `<p style="margin:6px 0 0;font-size:13px;line-height:1.5;color:#555">${esc(clip(item.response || item.reason || item.desc, excerpt))}</p>` : ''}
 </article>`;
 }
+const gridHtml = (cards) => `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:40px 24px">${cards.join('')}</div>`;
 
-// "Browse by neighborhood / city / topic" link lists
-function hubLinksHtml(hubs, { exclude } = {}) {
-  const groups = [['area', 'Browse by neighborhood'], ['city', 'Browse by city'], ['topic', 'Browse by vibe']];
-  return groups.map(([kind, label]) => {
-    const list = hubs.filter(h => h.kind === kind && h.slug !== exclude);
-    if (!list.length) return '';
-    return `<nav aria-label="${label}" style="margin:0 0 14px"><h2 style="font-size:1em;margin:0 0 6px">${label}</h2><p style="margin:0;line-height:2">${
-      list.map(h => `<a href="${esc(h.path)}" style="display:inline-block;margin-right:14px;color:#1f4f99">${esc(kind === 'topic' ? h.heading : h.heading.replace(/ (Nightlife, )?Bars, Clubs & Restaurants| Nightlife, Bars & Restaurants/, ''))}</a>`).join('')
-    }</p></nav>`;
-  }).join('');
+// Quiet 3-column directory of the hub pages (Neighborhoods · Cities · Vibes), above the footer
+function directoryHtml(hubs, { exclude } = {}) {
+  const cols = [['area', 'Neighborhoods'], ['city', 'Cities'], ['topic', 'Vibes']]
+    .map(([kind, label]) => [label, hubs.filter(h => h.kind === kind && h.slug !== exclude)])
+    .filter(([, list]) => list.length);
+  if (!cols.length) return '';
+  return `<nav aria-label="Browse the Duma" style="border-top:1px solid #eee;padding-top:32px;margin-top:56px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px">${cols.map(([label, list]) =>
+    `<div><h2 style="font-size:14px;margin:0 0 10px">${label}</h2><ul style="list-style:none;margin:0;padding:0">${list.map(h => `<li><a href="${esc(h.path)}" style="color:#666;text-decoration:none;font-size:14px;line-height:2.1">${esc(h.short || h.name)}</a></li>`).join('')}</ul></div>`).join('')}</nav>`;
 }
 
 function storeCalloutHtml(seoLib, where) {
   const c = seoLib.STORE_CALLOUT;
-  return `<aside style="margin:28px 0;padding:16px 20px;border-radius:16px;background:#f4f8f6;border:1px solid #dfeae4"><p style="margin:0">${esc(c.lead(where))} <a href="${esc(c.href)}" style="font-weight:600;color:#1f5a46">${esc(c.linkText)}</a>${esc(c.tail)}</p></aside>`;
+  return `<aside style="margin:48px 0 0;padding:18px 22px;border-radius:8px;background:#f5f5f5;font-size:14px;color:#333"><p style="margin:0">${esc(c.lead(where))} <a href="${esc(c.href)}" style="font-weight:600;color:#000">${esc(c.linkText)}</a>${esc(c.tail)}</p></aside>`;
 }
 
 async function dumaPage({ perspectivesOnly }) {
   const items = await fetchDuma();
-  const all = publicPerspectives(items);
-  const perspectives = all.slice(0, 60);
   const seoLib = await loadPerspectiveSeo();
-  const { isThinPerspective, perspectivePath, dumaHubs } = seoLib;
+  const { isThinPerspective, perspectivePath, dumaHubs, isNightlifePost, cardImage, normalizeRating } = seoLib;
+  const all = publicPerspectives(items);
+  // /duma is nightlife, bars and restaurants only; /perspectives still lists every post
+  const feed = perspectivesOnly ? all : all.filter(isNightlifePost);
+  const perspectives = feed.slice(0, 60);
   const hubs = dumaHubs(all);
   // Only pages that are indexable go into the ItemList
   const listed = perspectives.filter(p => !isThinPerspective(p));
   const itemList = listed.length ? { '@context': 'https://schema.org', '@type': 'ItemList', name: perspectivesOnly ? 'Perspectives' : 'Dallas Nightlife, Bar & Restaurant Reviews', itemListElement: listed.slice(0, 30).map((p, i) => ({ '@type': 'ListItem', position: i + 1, url: `${SITE}${perspectivePath(p)}`, name: clip(p.prompt || 'A perspective from The Majorities', 100) })) } : null;
-  const heading = perspectivesOnly ? 'Perspectives' : 'Dallas Nightlife, Bar & Restaurant Reviews — The Duma';
-  const intro = perspectivesOnly
-    ? 'Perspectives on beauty, culture and identity from The Majorities community.'
-    : 'Honest community reviews of Dallas bars, clubs, lounges and restaurants — cover charges, dress codes, music (Afrobeats, hip-hop, Latin, country) and the vibe — from Deep Ellum, Uptown, Bishop Arts and Lower Greenville to Addison, Fort Worth and Austin. Members also vote on product recommendations and partners.';
-  let body = `<h1 style="font-size:1.5em;margin-bottom:6px">${esc(heading)}</h1><p style="color:#666">${esc(intro)}</p>`;
-  if (hubs.length) body += `<section style="margin:20px 0 10px">${hubLinksHtml(hubs)}</section>`;
+  const picks = feed.filter(p => cardImage(p)).sort((a, b) => (normalizeRating(b.rating) || 0) - (normalizeRating(a.rating) || 0)).slice(0, 4);
+  let body = `<section style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:48px;align-items:center;margin:0 0 56px">
+<div><p style="margin:0 0 14px;font-size:12px;text-transform:uppercase;letter-spacing:.2em;color:#333">${perspectivesOnly ? 'Perspectives' : 'The Duma'}</p>
+<h1 style="margin:0 0 14px;font-size:44px;line-height:1.08;font-weight:700;letter-spacing:-.02em;color:#000">${perspectivesOnly ? 'Perspectives from the community.' : 'Nightlife, bar, and restaurant reviews.'}</h1>
+<p style="margin:0 0 28px;font-size:16px;color:#555">Honest takes from people who went — cover, dress code, music and the vibe.</p>
+<a href="/login" style="display:inline-block;background:#000;color:#fff;border-radius:999px;padding:14px 28px;font-weight:600;text-decoration:none">Write a review</a></div>
+${picks.length ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">${picks.map(p => `<a href="${esc(perspectivePath(p))}" tabindex="-1" aria-hidden="true" style="display:block;aspect-ratio:4/5;border-radius:8px;overflow:hidden;background:#f5f5f5"><img src="${esc(cardImage(p).src)}" alt="" style="width:100%;height:100%;object-fit:cover"></a>`).join('')}</div>` : ''}
+</section>`;
   body += perspectives.length
-    ? `<section><h2 style="font-size:1.2em">Latest reviews</h2>${perspectives.map(i => perspectiveCard(i, seoLib)).join('')}</section>`
-    : '<p>Perspectives from our community are loading. <a href="/about">Learn about The Majorities</a>.</p>';
+    ? `<section><h2 style="font-size:22px;font-weight:600;letter-spacing:-.02em;margin:0 0 20px">Explore the spots</h2>${gridHtml(perspectives.map(i => gridCardHtml(i, seoLib)))}</section>`
+    : '<p>Reviews from our community are loading. <a href="/about">Learn about The Majorities</a>.</p>';
   if (!perspectivesOnly) body += storeCalloutHtml(seoLib, 'Dallas');
-  body += '<p><a href="/signup">Join The Majorities</a> to vote, share your perspective, and message members.</p>';
+  body += directoryHtml(hubs);
   return {
-    title: perspectivesOnly ? 'Perspectives | The Majorities' : 'Dallas Nightlife, Bar & Restaurant Reviews | The Duma',
+    title: perspectivesOnly ? 'Perspectives | The Majorities' : 'The Duma | Dallas Nightlife, Bar & Restaurant Reviews',
     description: perspectivesOnly
       ? 'Read perspectives on beauty, culture and identity shared by The Majorities community.'
-      : 'Community reviews of Dallas bars, clubs, lounges and restaurants: cover charges, dress codes, music and vibe in Deep Ellum, Uptown, Addison, Fort Worth and Austin.',
+      : 'Nightlife, bar, and restaurant reviews across Dallas, Austin, Fort Worth, and Addison — cover charges, dress codes, music, and honest local vibes.',
     // /perspectives lists the same posts as /duma, so it names /duma as the original
     canonical: '/duma',
-    html: wrap(body),
+    html: wrap(body).replace('max-width:1100px;margin:0 auto;padding:40px 20px', 'max-width:1100px;margin:0 auto;padding:48px 20px'),
     extraHead: itemList ? `<script data-rh="true" type="application/ld+json">${JSON.stringify(itemList).replace(/</g, '\\u003c')}</script>` : undefined,
     ...(items ? { ttl: 300 } : { status: 503, noCache: true }),
   };
@@ -107,13 +111,13 @@ async function hubPage(slug) {
   if (!hub) return null;
   const body = `<p style="font-size:13px"><a href="/duma">The Duma</a> › ${esc(hub.where || hub.name)}</p>
 <h1 style="font-size:28px;line-height:1.3;margin-bottom:6px">${esc(hub.heading)}</h1><p style="color:#555">${esc(hub.intro)}</p>
-<section>${hub.items.map(i => perspectiveCard(i, seoLib, { snippet: 320 })).join('')}</section>
+<section style="margin-top:28px">${gridHtml(hub.items.map(i => gridCardHtml(i, seoLib, { excerpt: 160 })))}</section>
 ${storeCalloutHtml(seoLib, hub.kind === 'topic' ? hub.where.split(/,| &/)[0] : hub.kind === 'area' ? hub.name : hub.city)}
-<section style="margin-top:28px;border-top:1px solid #eee;padding-top:18px">${hubLinksHtml(hubs, { exclude: hub.slug })}</section>`;
+${directoryHtml(hubs, { exclude: hub.slug })}`;
   return {
     ...(hub.indexable ? {} : { noindex: true }),
     title: hub.title, description: hub.description, canonical: hub.path,
-    html: wrap(body).replace('max-width:1100px', 'max-width:860px'),
+    html: wrap(body),
     extraHead: `<script data-rh="true" type="application/ld+json">${seoLib.hubJsonLd(hub)}</script>`, ttl: 300,
   };
 }
@@ -127,7 +131,7 @@ async function perspectivePage(id, requestedPath) {
   if (!item) return { status: 404, noindex: true, title: 'Perspective not found | The Majorities', description: DEFAULT_DESC, html: wrap('<h1>This perspective isn’t available</h1><p><a href="/duma">Browse the Duma</a></p>'), ttl: 60 };
   const seoLib = await loadPerspectiveSeo();
   const { perspectiveSeo, relatedPerspectives, dumaHubs, hubsForPost, postBreadcrumbJsonLd } = seoLib;
-  const seo = perspectiveSeo(item, id);
+  const seo = perspectiveSeo(item, id, publicPerspectives(items));
   // Old /duma/<id> links and outdated slugs → one permanent URL
   if (requestedPath !== seo.path) return { redirect: seo.path };
   const related = relatedPerspectives(publicPerspectives(items), item, id, 4);
@@ -148,7 +152,7 @@ async function perspectivePage(id, requestedPath) {
 <p style="color:#888;font-size:13px">By ${esc(authorName(item))}${hasDate ? ` · <time datetime="${created.toISOString()}">${created.toISOString().slice(0, 10)}</time>` : ''}${item.location ? ` · ${esc(item.location)}` : ''}</p>
 <div style="font-size:17px;line-height:1.75;white-space:pre-wrap">${esc(seo.text)}</div></article>
 ${hubLinks}${seo.place ? storeCalloutHtml(seoLib, mainHub && mainHub.kind === 'area' ? mainHub.name : seo.place.city) : ''}
-<p><a href="/signup">Join The Majorities</a> to vote on perspectives and share your own.</p>${relatedHtml}`;
+<p><a href="/signup">Join The Majorities</a> to vote on reviews and share your own.</p>${relatedHtml}${directoryHtml(dumaHubs(publicPerspectives(items)))}`;
   return {
     // Thin pages stay reachable but are kept out of search (see MIN_INDEX_WORDS)
     ...(seo.thin ? { noindex: true } : {}),

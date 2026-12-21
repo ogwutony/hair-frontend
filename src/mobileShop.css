@@ -31,7 +31,8 @@
 .ms-waitlist-success .ms-btn { max-width: 240px; margin: 0 auto; }
 .ms-header { position: sticky; top: 0; z-index: 30; background: var(--ms-bg); border-bottom: 1px solid var(--ms-line); display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 6px 8px; }
 .ms-header > .ms-ib { justify-self: start; }
-.ms-logo { font-weight: 700; font-size: 17px; letter-spacing: 0; color: var(--ms-fg); text-decoration: none; white-space: nowrap; }
+.ms-logo { font-weight: 700; font-size: 17px; letter-spacing: 0; color: var(--ms-fg); text-decoration: none; white-space: nowrap; display: flex; align-items: center; }
+.ms-logo img { display: block; height: 18px; width: auto; }
 .ms-icons { display: flex; justify-self: end; }
 .ms-nav { display: none; }
 .ms-ib { width: 40px; height: 40px; display: grid; place-items: center; position: relative; background: none; border: 0; padding: 0; cursor: pointer; color: var(--ms-fg); }
@@ -158,11 +159,13 @@
 /* Desktop */
 @media (min-width: 900px) {
   .ms-promo { font-size: 13px; }
-  .ms-header { grid-template-columns: auto 1fr auto; gap: 24px; padding: 12px 40px; }
+  /* Like the store header: logo, then the menu left-aligned beside it, icons on the right */
+  .ms-header { grid-template-columns: auto 1fr auto; gap: 28px; padding: 14px max(40px, calc((100% - 1100px) / 2)); }
+  .ms-logo img { height: 22px; }
   .ms-header > .ms-ib { display: none; }
   .ms-logo { font-size: 19px; }
-  .ms-nav { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 4px 26px; }
-  .ms-nav button { background: none; border: 0; padding: 6px 0; font-size: 14px; font-weight: 500; color: var(--ms-fg); cursor: pointer; font-family: inherit; border-bottom: 1px solid transparent; }
+  .ms-nav { display: flex; align-items: center; justify-content: flex-start; flex-wrap: wrap; gap: 4px 20px; }
+  .ms-nav button { background: none; border: 0; padding: 6px 0; font-size: 14px; font-weight: 400; color: #333; cursor: pointer; font-family: inherit; border-bottom: 1px solid transparent; }
   .ms-nav button:hover { border-bottom-color: var(--ms-fg); }
   .ms-nav button:focus-visible { outline: 2px solid var(--ms-fg); outline-offset: 2px; }
   .ms-drawer { display: none; }

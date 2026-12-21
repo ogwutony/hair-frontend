@@ -13,10 +13,11 @@ import { BACKEND_URL } from '../utils/constants';
 import { getRankTitle, normalizeMediaVideoUrl } from '../utils/helpers';
 import { isVideoMediaUrl, stripFocus } from '../utils/mediaFocus';
 import { clip, dumaHubs, hubsForPost, idFromParam, perspectiveSeo, postBreadcrumbJsonLd, relatedPerspectives } from '../utils/perspectiveSeo.mjs';
-import { StoreCallout, isPublicPerspective } from '../components/DumaSeoLinks';
+import { DumaDirectory, StoreCallout, isPublicPerspective } from '../components/DumaSeoLinks';
+import { PostComments, PostVotes, ShareButtons } from '../components/PostComments';
 import { DumaHubPage } from './DumaHubPage';
 
-export const PerspectiveDetailPage = ({ authToken }) => {
+export const PerspectiveDetailPage = ({ authToken, userEmail, onAddPoints }) => {
   const { id: param } = useParams();
   const id = idFromParam(param);
   const hubSlug = id ? null : String(param || '').toLowerCase();
@@ -57,7 +58,7 @@ export const PerspectiveDetailPage = ({ authToken }) => {
   }
 
   // Same title / description / headings / JSON-LD as the server render (api/render.js)
-  const seo = perspectiveSeo(item, id);
+  const seo = perspectiveSeo(item, id, others);
   // Old /duma/<id> links and outdated slugs move to the one keyword URL (the server sends a 301)
   if (`/duma/${String(param).toLowerCase()}` !== seo.path) return <Navigate to={seo.path} replace />;
   const { title, description, canonical } = seo;
@@ -128,11 +129,14 @@ export const PerspectiveDetailPage = ({ authToken }) => {
         </p>
       )}
       {seo.place && <StoreCallout where={mainHub && mainHub.kind === 'area' ? mainHub.name : seo.place.city} />}
-      <div style={{ marginTop: '32px' }}>
-        {authToken
-          ? <Link to="/duma" style={{ fontWeight: 600, color: '#1f4f99' }}>Vote and discuss on the Duma →</Link>
-          : <GuestSubmissionPrompt message="Log in or register to vote on perspectives, follow this member, and share your own." />}
-      </div>
+      <ShareButtons item={item} />
+      <PostVotes item={item} authToken={authToken} onAddPoints={onAddPoints} />
+      {!authToken && (
+        <div style={{ marginTop: '24px' }}>
+          <GuestSubmissionPrompt message="Log in or register to vote on reviews, follow this member, and share your own." />
+        </div>
+      )}
+      <PostComments item={item} authToken={authToken} userEmail={userEmail} />
       {related.length > 0 && (
         <section aria-labelledby="more-places" style={{ marginTop: '36px', borderTop: '1px solid #eee', paddingTop: '20px' }}>
           <h2 id="more-places" style={{ fontSize: '20px' }}>More Places to Check Out</h2>
@@ -141,6 +145,7 @@ export const PerspectiveDetailPage = ({ authToken }) => {
           </ul>
         </section>
       )}
+      <DumaDirectory hubs={hubs} />
     </article>
   );
 };

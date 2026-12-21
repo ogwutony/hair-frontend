@@ -220,3 +220,33 @@ describe('dumaHubs', () => {
     expect(hubsForPost(hubs, posts[0]._id).map(h => h.slug)).toEqual(['deep-ellum', 'dallas', 'bars-and-lounges']);
   });
 });
+
+describe('feed helpers', () => {
+  const { isNightlifePost, cardImage, venueAggregateRating } = require('./perspectiveSeo.mjs');
+
+  test('isNightlifePost keeps venue and street-address posts, drops city-only ones', () => {
+    expect(isNightlifePost({ location: 'Cash Cow, 402 N Good Latimer Expy, Dallas, TX 75204' })).toBe(true);
+    expect(isNightlifePost({ location: '2711 Elm St, Dallas, TX 75226, USA' })).toBe(true);
+    expect(isNightlifePost({ location: 'Dallas, TX, USA' })).toBe(false);
+    expect(isNightlifePost({ location: 'Dallas,Tx' })).toBe(false);
+    expect(isNightlifePost({})).toBe(false);
+  });
+
+  test('cardImage resizes Cloudinary photos and uses a poster frame for videos', () => {
+    expect(cardImage({ mediaUrls: ['https://res.cloudinary.com/x/image/upload/v1/a/b.jpg#focus=20,30'] }))
+      .toEqual({ src: 'https://res.cloudinary.com/x/image/upload/c_limit,w_720,q_auto,f_auto/v1/a/b.jpg', position: '20% 30%', isVideo: false });
+    expect(cardImage({ mediaUrls: ['https://res.cloudinary.com/x/video/upload/v1/clip.mp4'] }).src)
+      .toBe('https://res.cloudinary.com/x/video/upload/c_limit,w_720,q_auto,f_auto/v1/clip.jpg');
+    expect(cardImage({ mediaUrls: ['https://example.com/clip.mp4'] })).toBeNull();
+    expect(cardImage({})).toBeNull();
+  });
+
+  test('AggregateRating only when two or more members rated the same venue', () => {
+    const at = (rating, location = 'Cash Cow, 402 N Good Latimer Expy, Dallas, TX 75204') => ({ rating, location });
+    expect(venueAggregateRating([at(5), at(null)], at(5))).toBeNull();
+    expect(venueAggregateRating([at(5), at(4), at(3, 'Bar W, 2926 Maple Ave, Dallas, TX 75201')], at(5)))
+      .toEqual({ '@type': 'AggregateRating', ratingValue: 4.5, ratingCount: 2, bestRating: 5, worstRating: 1 });
+    const ld = JSON.parse(perspectiveSeo({ _id: 'a'.repeat(24), response: 'x', ...at(5) }, 'a'.repeat(24), [at(5), at(4)]).jsonLd);
+    expect(ld.itemReviewed.aggregateRating.ratingValue).toBe(4.5);
+  });
+});

@@ -11,7 +11,7 @@ const single = (key) => productsData[key][0];
 // The bundles are being assembled by ShipBob. Until they are in stock they sell as pre-orders.
 // When ShipBob has them, set this to null and the pre-order labels disappear.
 // The Shopify bundle products must allow selling when out of stock, or checkout will refuse them.
-export const BUNDLE_PREORDER = { shipsOn: 'Nov 17, 2026' };
+export const BUNDLE_PREORDER = null;
 const bundlePreorder = BUNDLE_PREORDER ? { preorder: BUNDLE_PREORDER } : {};
 
 export const SHOP_ITEMS = [

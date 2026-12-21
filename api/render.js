@@ -67,7 +67,8 @@ async function dumaPage({ perspectivesOnly }) {
     description: perspectivesOnly
       ? 'Read perspectives on beauty, culture and identity shared by The Majorities community.'
       : 'The Majorities Duma — explore culture, recommendations, and perspectives from our community.',
-    canonical: perspectivesOnly ? '/perspectives' : '/duma',
+    // /perspectives lists the same posts as /duma, so it names /duma as the original
+    canonical: '/duma',
     html: wrap(body),
     extraHead: itemList ? `<script data-rh="true" type="application/ld+json">${JSON.stringify(itemList).replace(/</g, '\\u003c')}</script>` : undefined,
     ...(items ? { ttl: 300 } : { status: 503, noCache: true }),

@@ -84,7 +84,6 @@ const itemDate = (item) => {
 const STATIC_PAGES = [
   { loc: '/', changefreq: 'daily', priority: '1.0' },
   { loc: '/duma', changefreq: 'hourly', priority: '0.9' },
-  { loc: '/perspectives', changefreq: 'hourly', priority: '0.8' },
   { loc: '/about', changefreq: 'monthly', priority: '0.7' },
   { loc: '/guidelines', changefreq: 'monthly', priority: '0.5' },
   { loc: '/recommend', changefreq: 'weekly', priority: '0.6' },

@@ -17,6 +17,8 @@ import { ImageLightbox, sizedImageUrl } from '../components/ImageLightbox';
 import { useModeration } from '../utils/moderation';
 import { isPersistedDumaId, fetchDumaFeed } from '../utils/dumaApi';
 import { focusPosition, getFocus, isVideoMediaUrl, stripFocus } from '../utils/mediaFocus';
+import { dumaHubs, perspectiveLinkText, perspectivePath } from '../utils/perspectiveSeo.mjs';
+import { HubLinks, StoreCallout, isPublicPerspective } from '../components/DumaSeoLinks';
 
 // Only index public post content and location tags, never private partner fields.
 // Video tile for Duma posts: loads nothing until played (a feed can hold 100+ videos) and
@@ -560,6 +562,8 @@ Marketplace: economicsLocked ? [] : marketplaceListings.filter(item => !isHidden
 const activeView = activeSection === 'Economics' ? economicsSection : CULTURE_VIEWS[cultureSection];
 const isCultureView = activeSection === 'Culture';
 const cultureLocked = isCultureView && economicsLocked && MEMBERS_ONLY_CULTURE.includes(cultureSection);
+// Neighborhood / city / topic hub links (/duma/deep-ellum …), from the public posts only
+const hubs = dumaHubs(views.Culture.filter(isPublicPerspective));
 const sectionCounts = {
 Culture: views.Culture.length,
 Economics: new Set(ECONOMICS_SUBSECTIONS.flatMap(key => views[key].map(item => item._id || item.id))).size,
@@ -599,8 +603,8 @@ searchRef.current?.focus();
 return (
 <div style={{ padding: isMobile ? '25px 16px' : '40px 60px', maxWidth: '1100px', margin: '0 auto', flex: '1 1 auto', minWidth: 0 }}>
 <Helmet>
-<title>The Duma | The Majorities</title>
-<meta name="description" content="The Majorities Duma — explore culture and economics (recommendations, partners, and the marketplace) from our community." />
+<title>Dallas Nightlife, Bar &amp; Restaurant Reviews | The Duma</title>
+<meta name="description" content="Community reviews of Dallas bars, clubs, lounges and restaurants: cover charges, dress codes, music and vibe in Deep Ellum, Uptown, Addison, Fort Worth and Austin." />
 <link rel="canonical" href="https://community.themajorities.com/duma" />
 </Helmet>
 {socialFeedUrl && (
@@ -625,11 +629,12 @@ setSocialFeedUnavailable(false);
 )}
 <div style={{ display: 'flex', flexDirection: isMobile ? 'column' : 'row', justifyContent: 'space-between', alignItems: isMobile ? 'flex-start' : 'center', marginBottom: '30px', gap: isMobile ? '15px' : '0' }}>
 <div>
-<h2 style={{ marginBottom: '6px' }}>The Majorities' Duma</h2>
-<p style={{ color: '#666', fontSize: '14px', margin: 0 }}>Culture and Economics — recommendations, partners, and the marketplace. Vote to shape The Majorities.</p>
+<h1 style={{ marginBottom: '6px', fontSize: isMobile ? '22px' : '26px' }}>Dallas Nightlife, Bar &amp; Restaurant Reviews — The Duma</h1>
+<p style={{ color: '#666', fontSize: '14px', margin: 0, maxWidth: '720px' }}>Honest community reviews of Dallas bars, clubs, lounges and restaurants — cover charges, dress codes, music (Afrobeats, hip-hop, Latin, country) and the vibe — from Deep Ellum, Uptown, Bishop Arts and Lower Greenville to Addison, Fort Worth and Austin. Members also vote on product recommendations and partners.</p>
 </div>
 {userEmail && rankTitle && <div style={{ width: isMobile ? '100%' : 'auto' }}><CredentialHeader email={userEmail} rankTitle={getRankTitle(rankScore)} rankScore={rankScore} avatarUrl={userAvatar} /></div>}
 </div>
+{isCultureView && hubs.length > 0 && <HubLinks hubs={hubs} style={{ marginBottom: '22px' }} />}
 <div className="duma-controls">
 <style>{`
 .duma-controls { display:flex; align-items:center; gap:12px; margin-bottom:20px; border-bottom:2px solid #eee; padding-bottom:15px; }
@@ -779,7 +784,7 @@ profileLink={`/perspectives?person=${encodeURIComponent(item.submittedBy)}`}
 <a href={item.productUrl} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-block', fontSize: '13px', fontWeight: 600, color: '#1f5a46', marginBottom: '14px', marginRight: '16px' }}>View {item.productTitle || 'the product'} →</a>
 )}
 {/^[a-f0-9]{24}$/i.test(String(itemId || '')) && (
-<Link to={`/duma/${itemId}`} style={{ display: 'inline-block', fontSize: '12px', fontWeight: 600, color: '#1f4f99', marginBottom: '14px' }}>Read full perspective →</Link>
+<Link to={perspectivePath(item, String(itemId))} style={{ display: 'inline-block', fontSize: '12px', fontWeight: 600, color: '#1f4f99', marginBottom: '14px' }}>{perspectiveLinkText(item)}</Link>
 )}
 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '14px' }}>
 <button type="button" onClick={() => sharePost(item, 'instagram')} style={{ border: '1px solid #c13584', background: '#fff', color: '#c13584', borderRadius: '6px', padding: '7px 10px', cursor: 'pointer', fontSize: '12px', fontWeight: '700' }}>Share to Instagram</button>
@@ -1070,6 +1075,7 @@ onClose={() => setLightbox(null)}
 {editingItem && (
 <EditDumaPostModal item={editingItem} authToken={authToken} onClose={() => setEditingItem(null)} onSaved={handlePostEdited} />
 )}
+{isCultureView && <StoreCallout where="Dallas" />}
 </div>
 );
 };

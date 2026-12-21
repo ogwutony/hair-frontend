@@ -15,7 +15,11 @@ const Icon = {
   user: <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" /></svg>,
   heart: <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" /></svg>,
   bag: <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1.2 12H6.2z" /><path d="M9 8V6a3 3 0 0 1 6 0v2" /></svg>,
+  search: <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></svg>,
 };
+
+// Same logo file the store header uses, so both sites look like one brand
+const LOGO_SRC = 'https://themajorities.com/cdn/shop/files/the-majorities-logo-black.png?height=44&v=1796166757';
 export { Icon };
 
 // Messages that rotate in the black promo bar at the top of every page.
@@ -66,16 +70,16 @@ export function MobileHeader({ isLoggedIn, onLogout, unreadMessages, rankTitle, 
   const logout = () => { closeAll(); onLogout(); };
   // Signed-in members are signed in to the store on their first visit there, so they never log in twice
   const goShop = path => { closeAll(); window.location.assign(storeUrl(path, isLoggedIn)); };
-  // Keep the store and community destinations in the same order on every screen.
+  // Same items, in the same order, as the store's header menu at themajorities.com
   const navItems = [
     ['Home', () => goShop('/')],
     ['Hair Care', () => goShop('/collections/hair-care')],
     ['Skin Care', () => goShop('/collections/skin-care')],
-    ['Wholesale', () => goShop('/collections/wholesale')],
     ['The Duma', () => goShop('/duma')],
     ['Partner', () => go('/partner')],
     // Unlocked by submitting a Creator / Influencer application
     ...(isLoggedIn && influencerApplied ? [['Influencer', () => goShop('/pages/influencers')]] : []),
+    ['Wholesale', () => goShop('/collections/wholesale')],
     ...(isLoggedIn ? [
       ['Recommend', () => go('/recommend')],
       [`Messages${unreadMessages > 0 ? ` (${unreadMessages})` : ''}`, () => go('/messages')],
@@ -88,7 +92,7 @@ export function MobileHeader({ isLoggedIn, onLogout, unreadMessages, rankTitle, 
       <header className="ms-header">
         <button type="button" className="ms-ib" aria-label="Open menu" onClick={() => setMenuOpen(true)}>{Icon.menu}</button>
         {/* The logo goes to the main store, like the Home menu item */}
-        <a href="https://themajorities.com/" className="ms-logo">The Majorities</a>
+        <a href="https://themajorities.com/" className="ms-logo"><img src={LOGO_SRC} alt="The Majorities" width="184" height="22" /></a>
         <nav className="ms-nav" aria-label="Main">
           {isLoggedIn && rankTitle && <RankBadge rankTitle={rankTitle} />}
           {navItems.map(([label, action]) => (
@@ -96,17 +100,15 @@ export function MobileHeader({ isLoggedIn, onLogout, unreadMessages, rankTitle, 
           ))}
         </nav>
         <div className="ms-icons">
+          <a href={storeUrl('/search', isLoggedIn)} className="ms-ib" aria-label="Search">{Icon.search}</a>
           <div className="ms-account">
             {isLoggedIn ? <button type="button" className="ms-ib" aria-label="Account" aria-expanded={accountOpen} onClick={() => setAccountOpen(!accountOpen)}>{Icon.user}</button> : <Link to="/login" className="ms-ib" aria-label="Account">{Icon.user}</Link>}
             {isLoggedIn && accountOpen && <div className="ms-account-menu">
               <Link to="/profile" onClick={closeAll}>Profile</Link>
+              <Link to="/?c=wishlist" onClick={closeAll}>Wishlist{wishlist.length > 0 ? ` (${wishlist.length})` : ''}</Link>
               <button type="button" onClick={logout}>Log out</button>
             </div>}
           </div>
-          <Link to="/?c=wishlist" className="ms-ib" aria-label="Wishlist">
-            {Icon.heart}
-            {wishlist.length > 0 && <span className="ms-count">{wishlist.length}</span>}
-          </Link>
           <button type="button" className="ms-ib" aria-label={`Cart, ${count} items`} onClick={() => setCartOpen(true)}>
             {Icon.bag}
             <span className="ms-count">{count}</span>
@@ -123,6 +125,9 @@ export function MobileHeader({ isLoggedIn, onLogout, unreadMessages, rankTitle, 
           {navItems.map(([label, action]) => (
             <button type="button" key={label} onClick={action}>{label}</button>
           ))}
+        </nav>
+        <nav className="ms-menu" aria-label="Your account">
+          <button type="button" onClick={() => go('/?c=wishlist')}>Wishlist{wishlist.length > 0 ? ` (${wishlist.length})` : ''}</button>
         </nav>
         {isLoggedIn && <button type="button" className="ms-btn" onClick={logout}>Log out</button>}
       </aside>

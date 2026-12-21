@@ -151,8 +151,8 @@ export function placeLabel(place) {
   return place.cityState || place.city || null;
 }
 
-// Short form for link text: "Deep Ellum", "East Austin", "Addison"
-const shortPlace = (place) => {
+// Short form for link text and card labels: "Deep Ellum", "East Austin", "Addison"
+export const shortPlace = (place) => {
   if (!place) return null;
   const hood = neighborhoodOf(place);
   return hood ? hood.name : place.city || null;
@@ -228,6 +228,50 @@ export const reviewFeatures = (text) => FEATURES.filter(([, re]) => re.test(Stri
 const joinAnd = (list, and = '&') => (list.length <= 1 ? list.join('') : `${list.slice(0, -1).join(', ')} ${and} ${list[list.length - 1]}`);
 const firstThatFits = (candidates) => candidates.find(t => t.length <= TITLE_MAX) || candidates[candidates.length - 1];
 
+/**
+ * True for posts that belong in the nightlife / bars / restaurants feed: ones tied to a
+ * place (a venue or a street address). City-only or no-location posts (a razor-bump tip,
+ * a YouTube link) stay on their own pages and on /perspectives, but not in the /duma feed.
+ */
+export const isNightlifePost = (item) => {
+  const place = parseVenueLocation(item && item.location);
+  return Boolean(place && (place.venue || place.streetAddress));
+};
+
+/** Card photo for a post: the first image (or a Cloudinary video's poster frame), resized. */
+export function cardImage(item, width = 720) {
+  const media = Array.isArray(item && item.mediaUrls) && item.mediaUrls.length ? item.mediaUrls : [item && (item.mediaUrl || item.videoUrl)].filter(Boolean);
+  const url = media.find(u => typeof u === 'string' && u);
+  if (!url) return null;
+  const focusMatch = /#focus=(\d{1,3}(?:\.\d+)?),(\d{1,3}(?:\.\d+)?)$/.exec(url);
+  const clean = url.replace(/#focus=.*$/, '');
+  const isVideo = /\.(mp4|mov|webm|m4v|hevc)(\?|$)/i.test(clean) || /\/video\/upload\//.test(clean);
+  const m = /^(https?:\/\/res\.cloudinary\.com\/[^/]+\/(image|video)\/upload\/)(v\d+\/.*)$/.exec(clean);
+  if (isVideo && !m) return null; // no poster frame for videos hosted elsewhere
+  const src = m ? `${m[1]}c_limit,w_${width},q_auto,f_auto/${isVideo ? m[3].replace(/\.[a-z0-9]+$/i, '.jpg') : m[3]}` : clean;
+  return { src, position: focusMatch ? `${focusMatch[1]}% ${focusMatch[2]}%` : '50% 50%', isVideo };
+}
+
+// Same venue = same name in the same city (case and punctuation ignored)
+const venueKey = (place) => `${slugify(place.venue)}|${slugify(place.city || '')}`;
+
+/**
+ * AggregateRating for a venue, from every rated public post about it. Only returned when
+ * at least two people rated it: one rating is a review, not an aggregate.
+ */
+export function venueAggregateRating(posts, item) {
+  const place = parseVenueLocation(item && item.location);
+  if (!place || !place.venue) return null;
+  const key = venueKey(place);
+  const ratings = (posts || []).map((p) => {
+    const pp = parseVenueLocation(p.location);
+    return pp && pp.venue && venueKey(pp) === key ? normalizeRating(p.rating) : null;
+  }).filter(Boolean);
+  if (ratings.length < 2) return null;
+  const avg = Math.round((ratings.reduce((a, b) => a + b, 0) / ratings.length) * 10) / 10;
+  return { '@type': 'AggregateRating', ratingValue: avg, ratingCount: ratings.length, bestRating: 5, worstRating: 1 };
+}
+
 const bodyOf = (item) => item.response || item.reason || item.desc || '';
 export const countWords = (text) => String(text || '').trim().split(/\s+/).filter(Boolean).length;
 
@@ -291,20 +335,20 @@ export const HUB_MIN_POSTS = 2;
 const countMatches = (re, text) => (String(text || '').match(new RegExp(re.source, 'gi')) || []).length;
 // Topic hubs. `match` gets the post, its parsed place and its body text.
 export const TOPICS = [
-  { slug: 'bars-and-lounges', name: 'Bars & Cocktail Lounges', match: ({ prompt }) => /bar or cocktail lounge|local bar or lounge/i.test(prompt) },
-  { slug: 'restaurants', name: 'Restaurants & Hidden Gems', match: ({ prompt }) => /restaurant|hidden gem/i.test(prompt) },
-  { slug: 'things-to-do', name: 'Things to Do & Fun Local Spots', match: ({ prompt }) => /fun local spot|unique activity/i.test(prompt) },
-  { slug: 'date-night', name: 'Date Night Spots', match: ({ prompt }) => /date night/i.test(prompt) },
-  { slug: 'happy-hour', name: 'Happy Hour Spots', match: ({ prompt }) => /happy hour/i.test(prompt) },
-  { slug: 'brunch', name: 'Brunch Spots', match: ({ prompt }) => /brunch/i.test(prompt) },
-  { slug: 'dress-up-night-out', name: 'Places to Get Dressed Up For', match: ({ prompt }) => /dressed up/i.test(prompt) },
+  { slug: 'bars-and-lounges', short: 'Cocktail Lounges', name: 'Bars & Cocktail Lounges', match: ({ prompt }) => /bar or cocktail lounge|local bar or lounge/i.test(prompt) },
+  { slug: 'restaurants', short: 'Restaurants & Hidden Gems', name: 'Restaurants & Hidden Gems', match: ({ prompt }) => /restaurant|hidden gem/i.test(prompt) },
+  { slug: 'things-to-do', short: 'Things to Do', name: 'Things to Do & Fun Local Spots', match: ({ prompt }) => /fun local spot|unique activity/i.test(prompt) },
+  { slug: 'date-night', short: 'Date Night Spots', name: 'Date Night Spots', match: ({ prompt }) => /date night/i.test(prompt) },
+  { slug: 'happy-hour', short: 'Happy Hour', name: 'Happy Hour Spots', match: ({ prompt }) => /happy hour/i.test(prompt) },
+  { slug: 'brunch', short: 'Brunch', name: 'Brunch Spots', match: ({ prompt }) => /brunch/i.test(prompt) },
+  { slug: 'dress-up-night-out', short: 'Dress-Up Nights', name: 'Places to Get Dressed Up For', match: ({ prompt }) => /dressed up/i.test(prompt) },
   {
-    slug: 'country-bars-and-dance-halls', name: 'Country Bars & Dance Halls',
+    slug: 'country-bars-and-dance-halls', short: 'Country Bars', name: 'Country Bars & Dance Halls',
     match: ({ venue, text }) => /dance ?hall|saloon|tack room|honky|cowboys/i.test(venue) || countMatches(/line[- ]danc|two[- ]step|country music|honky[- ]tonk/, text) >= 2,
   },
-  { slug: 'hookah-lounges', name: 'Hookah Lounges', match: ({ venue, text }) => /hookah|sheesha|shisha/i.test(venue) || countMatches(/hookah|sheesha|shisha/, text) >= 2 },
-  { slug: 'afrobeats', name: 'Afrobeats Nights', match: ({ text }) => /afrobeat/i.test(text) },
-  { slug: 'latin-nights', name: 'Latin Nights: Reggaeton, Salsa & Bachata', match: ({ text }) => countMatches(/reggaeton|bachata|salsa dancing|cumbia|latin music|latin night/, text) >= 1 },
+  { slug: 'hookah-lounges', short: 'Hookah Lounges', name: 'Hookah Lounges', match: ({ venue, text }) => /hookah|sheesha|shisha/i.test(venue) || countMatches(/hookah|sheesha|shisha/, text) >= 2 },
+  { slug: 'afrobeats', short: 'Afrobeats Nights', name: 'Afrobeats Nights', match: ({ text }) => /afrobeat/i.test(text) },
+  { slug: 'latin-nights', short: 'Latin Nights', name: 'Latin Nights: Reggaeton, Salsa & Bachata', match: ({ text }) => countMatches(/reggaeton|bachata|salsa dancing|cumbia|latin music|latin night/, text) >= 1 },
 ];
 
 const cityHubSlug = (city) => slugify(city, 40);
@@ -323,10 +367,10 @@ export function dumaHubs(posts) {
     const place = parseVenueLocation(item.location);
     if (!place || !place.venue || !place.city) return;
     const hood = neighborhoodOf(place);
-    if (hood) add(hood.slug, () => ({ kind: 'area', name: hood.name, city: hood.city, region: place.region, label: placeLabel(place) }), item);
-    add(cityHubSlug(place.city), () => ({ kind: 'city', name: place.city, city: place.city, region: place.region, label: place.cityState || place.city }), item);
+    if (hood) add(hood.slug, () => ({ kind: 'area', name: hood.name, short: hood.name, city: hood.city, region: place.region, label: placeLabel(place) }), item);
+    add(cityHubSlug(place.city), () => ({ kind: 'city', name: place.city, short: place.city, city: place.city, region: place.region, label: place.cityState || place.city }), item);
     const ctx = { prompt: String(item.prompt || ''), venue: place.venue, text: bodyOf(item) };
-    TOPICS.forEach((t) => { if (t.match(ctx)) add(t.slug, () => ({ kind: 'topic', name: t.name }), item); });
+    TOPICS.forEach((t) => { if (t.match(ctx)) add(t.slug, () => ({ kind: 'topic', name: t.name, short: t.short }), item); });
   });
 
   const hubs = [];
@@ -424,7 +468,7 @@ export const STORE_CALLOUT = {
  * heading + subtitle and the JSON-LD block (already serialised and safe to put
  * inside a <script> tag).
  */
-export function perspectiveSeo(item, id) {
+export function perspectiveSeo(item, id, posts = null) {
   const prompt = item.prompt || 'A perspective from The Majorities';
   const text = item.response || item.reason || item.desc || '';
   const place = parseVenueLocation(item.location);
@@ -478,6 +522,8 @@ export function perspectiveSeo(item, id) {
         '@type': 'LocalBusiness',
         name: venue,
         ...(Object.keys(address).length > 1 ? { address } : {}),
+        // Only when 2+ members rated this venue (see venueAggregateRating)
+        ...(posts && venueAggregateRating(posts, item) ? { aggregateRating: venueAggregateRating(posts, item) } : {}),
       },
       // Only rated posts carry reviewRating; unrated reviews stay valid without it
       ...(rating ? { reviewRating: { '@type': 'Rating', ratingValue: rating, bestRating: 5, worstRating: 1 } } : {}),

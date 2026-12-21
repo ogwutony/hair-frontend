@@ -33,3 +33,8 @@ test('signed-in account icon opens profile and logout actions', () => {
   fireEvent.click(screen.getAllByRole('button', { name: 'Log out' })[0]);
   expect(onLogout).toHaveBeenCalledTimes(1);
 });
+
+test('the logo links to the main store at themajorities.com', () => {
+  render(<MemoryRouter><MobileHeader isLoggedIn={false} unreadMessages={0} onLogout={jest.fn()} /></MemoryRouter>);
+  expect(screen.getByRole('link', { name: 'The Majorities' })).toHaveAttribute('href', 'https://themajorities.com/');
+});

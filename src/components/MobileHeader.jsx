@@ -87,7 +87,8 @@ export function MobileHeader({ isLoggedIn, onLogout, unreadMessages, rankTitle, 
       <PromoBar />
       <header className="ms-header">
         <button type="button" className="ms-ib" aria-label="Open menu" onClick={() => setMenuOpen(true)}>{Icon.menu}</button>
-        <Link to="/" className="ms-logo">The Majorities</Link>
+        {/* The logo goes to the main store, like the Home menu item */}
+        <a href="https://themajorities.com/" className="ms-logo">The Majorities</a>
         <nav className="ms-nav" aria-label="Main">
           {isLoggedIn && rankTitle && <RankBadge rankTitle={rankTitle} />}
           {navItems.map(([label, action]) => (

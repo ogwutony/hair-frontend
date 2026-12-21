@@ -107,8 +107,8 @@ const DUMA_PAGE_CSS = `
 @media(max-width:760px) {
   .duma-hero { grid-template-columns:1fr; gap:28px; margin-bottom:40px; }
   .duma-hero h1 { font-size:32px; }
-  .duma-hero-photos { grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
-  .duma-hero-photos a, .duma-hero-photos.n3 a:first-child { aspect-ratio:3/4; grid-row:auto; }
+  /* No photo collage on phones: the reviews grid right below already shows the pictures */
+  .duma-hero-photos { display:none; }
   .duma-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:28px 14px; }
   .duma-explore-controls { gap:16px; }
 }

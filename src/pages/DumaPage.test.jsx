@@ -205,7 +205,7 @@ test('old Duma links still open the matching tab', async () => {
 });
 
 test('a shared Affiliates link asks signed-out visitors to sign in, and the tab goes once they leave it', async () => {
-  global.fetch = feedFetch();
+  global.fetch = jest.fn(async url => (url.endsWith('/api/duma') ? response([...FEED, venuePost({ _id: 'b0b0b0b0b0b0b0b0b0b0b0b0' })]) : response([])));
   show('culture-affiliates', { authToken: null });
   expect(await screen.findByRole('heading', { name: 'Sign in to see our affiliates' })).toBeInTheDocument();
   expect(screen.queryByText(/Nakisha/)).not.toBeInTheDocument();
@@ -213,7 +213,7 @@ test('a shared Affiliates link asks signed-out visitors to sign in, and the tab 
   expect(screen.queryByRole('button', { name: /^Review Request/ })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /^Affiliate posts/ })).not.toBeInTheDocument();
   fireEvent.click(tab('All'));
-  expect(await screen.findByText('Mavericks is the best.')).toBeInTheDocument();
+  expect(await screen.findByRole('link', { name: 'Cash Cow' })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /^Affiliates/ })).not.toBeInTheDocument();
 });
 
@@ -232,9 +232,9 @@ test('a shared Review Request link still asks signed-out visitors to sign in', a
 });
 
 test('signed-out visitors see no Economics, Affiliates, Review Request or Affiliate posts tabs; members see all of them', async () => {
-  global.fetch = feedFetch();
+  global.fetch = jest.fn(async url => (url.endsWith('/api/duma') ? response([...FEED, venuePost({ _id: 'b0b0b0b0b0b0b0b0b0b0b0b0' })]) : response([])));
   const { unmount } = show('culture', { authToken: null });
-  expect(await screen.findByText('Mavericks is the best.')).toBeInTheDocument();
+  expect(await screen.findByRole('link', { name: 'Cash Cow' })).toBeInTheDocument();
   expect(screen.queryByText(/🔒/)).not.toBeInTheDocument();
   ['Economics', 'Affiliates', 'Review Request', 'Affiliate posts'].forEach(name => expect(screen.queryByRole('button', { name: new RegExp(`^${name} \\(`) })).not.toBeInTheDocument());
   unmount();

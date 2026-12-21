@@ -81,7 +81,7 @@ async function dumaPage({ perspectivesOnly }) {
 <h1 style="margin:0 0 14px;font-size:44px;line-height:1.08;font-weight:700;letter-spacing:-.02em;color:#000">${perspectivesOnly ? 'Perspectives from the community.' : 'Nightlife, bar, and restaurant reviews.'}</h1>
 <p style="margin:0 0 28px;font-size:16px;color:#555">Honest takes from people who went — cover, dress code, music and the vibe.</p>
 <a href="/login" style="display:inline-block;background:#000;color:#fff;border-radius:999px;padding:14px 28px;font-weight:600;text-decoration:none">Write a review</a></div>
-${picks.length ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">${picks.map(p => `<a href="${esc(perspectivePath(p))}" tabindex="-1" aria-hidden="true" style="display:block;aspect-ratio:4/5;border-radius:8px;overflow:hidden;background:#f5f5f5"><img src="${esc(cardImage(p).src)}" alt="" style="width:100%;height:100%;object-fit:cover"></a>`).join('')}</div>` : ''}
+${picks.length ? `<style>@media(max-width:760px){.duma-hero-photos{display:none!important}}</style><div class="duma-hero-photos" style="display:grid;grid-template-columns:1fr 1fr;gap:12px">${picks.map(p => `<a href="${esc(perspectivePath(p))}" tabindex="-1" aria-hidden="true" style="display:block;aspect-ratio:4/5;border-radius:8px;overflow:hidden;background:#f5f5f5"><img src="${esc(cardImage(p).src)}" alt="" style="width:100%;height:100%;object-fit:cover"></a>`).join('')}</div>` : ''}
 </section>`;
   body += perspectives.length
     ? `<section><h2 style="font-size:22px;font-weight:600;letter-spacing:-.02em;margin:0 0 20px">Explore the spots</h2>${gridHtml(perspectives.map(i => gridCardHtml(i, seoLib)))}</section>`

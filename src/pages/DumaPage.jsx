@@ -574,6 +574,10 @@ const error = view === 'Marketplace' ? marketplaceError : view === 'Economics' ?
 return loading ? '…' : error ? '—' : (sectionCounts[view] ?? views[view]?.length ?? 0);
 };
 const viewLabel = activeSection === 'Economics' ? `Economics › ${economicsSection}` : cultureSection === 'All' ? 'Culture' : `Culture › ${cultureSection}`;
+// Signed-out visitors don't see the members-only tabs at all; they appear once the person logs in.
+// A tab stays only while it is the one on screen (a shared link such as ?section=economics), so its sign-in prompt has a label.
+const visibleSections = Object.keys(sectionCounts).filter(section => !economicsLocked || section !== 'Economics' || activeSection === section);
+const visibleCultureSubsections = CULTURE_SUBSECTIONS.filter(sub => !economicsLocked || !MEMBERS_ONLY_CULTURE.includes(sub) || cultureSection === sub);
 const cultureSubCount = sub => (economicsLocked && MEMBERS_ONLY_CULTURE.includes(sub) ? '🔒' : dumaLoading ? '…' : dumaError ? '—' : views[CULTURE_VIEWS[sub]].length);
 // Lower-case name of what is loading or failed, e.g. "affiliate posts"
 const activeViewName = (activeSection === 'Economics' ? economicsSection : cultureSection === 'All' ? 'Culture' : cultureSection).toLowerCase();
@@ -635,7 +639,7 @@ setSocialFeedUnavailable(false);
 @media(max-width:1100px) { .duma-controls { flex-direction:column; align-items:stretch; } .duma-search { flex:auto; width:100%; } .duma-controls > a { margin-left:0 !important; } }
 `}</style>
 <div className="duma-categories" aria-label="Duma categories">
-{Object.keys(sectionCounts).map(section => <button key={section} type="button" aria-pressed={activeSection === section} onClick={() => { setActiveSection(section); resetSearchUi(); }} style={{ padding: '10px 12px', backgroundColor: activeSection === section ? '#222' : '#f5f5f5', color: activeSection === section ? '#fff' : '#222', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: '600', fontSize: '14px', flexShrink: 0 }}>{section} ({countLabel(section)})</button>)}
+{visibleSections.map(section => <button key={section} type="button" aria-pressed={activeSection === section} onClick={() => { setActiveSection(section); resetSearchUi(); }} style={{ padding: '10px 12px', backgroundColor: activeSection === section ? '#222' : '#f5f5f5', color: activeSection === section ? '#fff' : '#222', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: '600', fontSize: '14px', flexShrink: 0 }}>{section} ({countLabel(section)})</button>)}
 </div>
 <div className="duma-search" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setSearchOpen(false); }}>
 <input ref={searchRef} type="search" role="combobox" aria-label="Search Duma posts" aria-autocomplete="list" aria-expanded={searchOpen && suggestions.length > 0} aria-controls="duma-search-suggestions" aria-activedescendant={searchOpen && activeSuggestion >= 0 && suggestions[activeSuggestion] ? `duma-suggestion-${activeSuggestion}` : undefined} placeholder="Search by name, city, ZIP code, or address..." value={searchQuery} onFocus={() => setSearchOpen(true)} onChange={event => { setSearchQuery(event.target.value); setSearchOpen(true); setActiveSuggestion(-1); }} onKeyDown={event => {
@@ -654,7 +658,7 @@ if (event.key === 'Enter') { event.preventDefault(); if (searchOpen && suggestio
 
 {activeSection === 'Culture' && (
 <div className="duma-subsections" aria-label="Culture sections" style={{ display: 'flex', gap: '8px', overflowX: 'auto', marginBottom: '20px' }}>
-{CULTURE_SUBSECTIONS.map(sub => <button key={sub} type="button" aria-pressed={cultureSection === sub} onClick={() => { setCultureSection(sub); resetSearchUi(); }} style={{ padding: '7px 12px', backgroundColor: cultureSection === sub ? '#fff' : '#f5f5f5', color: '#222', border: cultureSection === sub ? '2px solid #222' : '2px solid transparent', borderRadius: '999px', cursor: 'pointer', fontWeight: '600', fontSize: '13px', flexShrink: 0 }}>{sub} ({cultureSubCount(sub)})</button>)}
+{visibleCultureSubsections.map(sub => <button key={sub} type="button" aria-pressed={cultureSection === sub} onClick={() => { setCultureSection(sub); resetSearchUi(); }} style={{ padding: '7px 12px', backgroundColor: cultureSection === sub ? '#fff' : '#f5f5f5', color: '#222', border: cultureSection === sub ? '2px solid #222' : '2px solid transparent', borderRadius: '999px', cursor: 'pointer', fontWeight: '600', fontSize: '13px', flexShrink: 0 }}>{sub} ({cultureSubCount(sub)})</button>)}
 </div>
 )}
 

@@ -68,6 +68,8 @@ test('signed-out visitors must sign in to see Economics, but can still read Cult
   fireEvent.click(screen.getByRole('button', { name: /^Culture/ }));
   expect(await screen.findByText('Public perspective')).toBeInTheDocument();
   expect(screen.queryByRole('heading', { name: 'Sign in to see Economics' })).not.toBeInTheDocument();
+  // Once they leave the shared Economics link, the members-only tab is hidden
+  expect(screen.queryByRole('button', { name: /^Economics/ })).not.toBeInTheDocument();
 });
 
 test('a single feed photo is shown whole, not cropped', async () => {
@@ -199,9 +201,28 @@ test('signed-out visitors see Affiliate posts, but must sign in for Affiliates a
   expect(await screen.findByRole('heading', { name: 'Sign in to see our affiliates' })).toBeInTheDocument();
   expect(screen.queryByText(/Nakisha/)).not.toBeInTheDocument();
   expect(tab('Affiliates')).toHaveTextContent('Affiliates (🔒)');
-  fireEvent.click(tab('Review Request'));
-  expect(await screen.findByRole('heading', { name: 'Sign in to see review requests' })).toBeInTheDocument();
-  expect(screen.queryByText(/Mavericks Dance Hall/)).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /^Review Request/ })).not.toBeInTheDocument();
   fireEvent.click(tab('Affiliate posts'));
   expect(await screen.findByRole('heading', { name: 'Ada on The Majorities Shampoo - 100ml' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /^Affiliates/ })).not.toBeInTheDocument();
+});
+
+test('a shared Review Request link still asks signed-out visitors to sign in', async () => {
+  global.fetch = feedFetch();
+  show('review-requests', { authToken: null });
+  expect(await screen.findByRole('heading', { name: 'Sign in to see review requests' })).toBeInTheDocument();
+  expect(screen.queryByText(/Mavericks Dance Hall/)).not.toBeInTheDocument();
+});
+
+test('signed-out visitors see no Economics, Affiliates or Review Request tabs; members see all of them', async () => {
+  global.fetch = feedFetch();
+  const { unmount } = show('culture', { authToken: null });
+  expect(await screen.findByRole('button', { name: /^Affiliate posts/ })).toBeInTheDocument();
+  expect(screen.queryByText(/🔒/)).not.toBeInTheDocument();
+  ['Economics', 'Affiliates', 'Review Request'].forEach(name => expect(screen.queryByRole('button', { name: new RegExp(`^${name} \\(`) })).not.toBeInTheDocument());
+  unmount();
+  show('culture', { authToken: 'test-token' });
+  expect(await screen.findByRole('button', { name: /^Economics \(/ })).toBeInTheDocument();
+  expect(tab('Affiliates')).toBeInTheDocument();
+  expect(tab('Review Request')).toBeInTheDocument();
 });

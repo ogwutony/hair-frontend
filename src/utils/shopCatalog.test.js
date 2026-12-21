@@ -9,8 +9,6 @@ test('retail catalog and custom set singles match Shopify prices', () => {
   });
 });
 
-test('bundles are pre-orders shipping Nov 17, 2026; single bottles are not', () => {
-  const bundles = SHOP_ITEMS.filter(item => item.category === 'bundles');
-  expect(bundles.map(item => item.preorder)).toEqual(bundles.map(() => ({ shipsOn: 'Nov 17, 2026' })));
-  expect(SHOP_ITEMS.filter(item => item.category !== 'bundles' && item.preorder)).toEqual([]);
+test('the Nov 17, 2026 pre-order has ended: nothing in the shop is labelled as a pre-order', () => {
+  expect(SHOP_ITEMS.filter(item => item.preorder)).toEqual([]);
 });

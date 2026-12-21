@@ -195,16 +195,24 @@ test('old Duma links still open the matching tab', async () => {
   }
 });
 
-test('signed-out visitors see Affiliate posts, but must sign in for Affiliates and Review Request', async () => {
+test('a shared Affiliates link asks signed-out visitors to sign in, and the tab goes once they leave it', async () => {
   global.fetch = feedFetch();
   show('culture-affiliates', { authToken: null });
   expect(await screen.findByRole('heading', { name: 'Sign in to see our affiliates' })).toBeInTheDocument();
   expect(screen.queryByText(/Nakisha/)).not.toBeInTheDocument();
   expect(tab('Affiliates')).toHaveTextContent('Affiliates (🔒)');
   expect(screen.queryByRole('button', { name: /^Review Request/ })).not.toBeInTheDocument();
-  fireEvent.click(tab('Affiliate posts'));
-  expect(await screen.findByRole('heading', { name: 'Ada on The Majorities Shampoo - 100ml' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /^Affiliate posts/ })).not.toBeInTheDocument();
+  fireEvent.click(tab('All'));
+  expect(await screen.findByText('Mavericks is the best.')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /^Affiliates/ })).not.toBeInTheDocument();
+});
+
+test('a shared Affiliate posts link asks signed-out visitors to sign in', async () => {
+  global.fetch = feedFetch();
+  show('culture-affiliate-posts', { authToken: null });
+  expect(await screen.findByRole('heading', { name: 'Sign in to see affiliate posts' })).toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: /View The Majorities Shampoo - 100ml/ })).not.toBeInTheDocument();
 });
 
 test('a shared Review Request link still asks signed-out visitors to sign in', async () => {
@@ -214,15 +222,16 @@ test('a shared Review Request link still asks signed-out visitors to sign in', a
   expect(screen.queryByText(/Mavericks Dance Hall/)).not.toBeInTheDocument();
 });
 
-test('signed-out visitors see no Economics, Affiliates or Review Request tabs; members see all of them', async () => {
+test('signed-out visitors see no Economics, Affiliates, Review Request or Affiliate posts tabs; members see all of them', async () => {
   global.fetch = feedFetch();
   const { unmount } = show('culture', { authToken: null });
-  expect(await screen.findByRole('button', { name: /^Affiliate posts/ })).toBeInTheDocument();
+  expect(await screen.findByText('Mavericks is the best.')).toBeInTheDocument();
   expect(screen.queryByText(/🔒/)).not.toBeInTheDocument();
-  ['Economics', 'Affiliates', 'Review Request'].forEach(name => expect(screen.queryByRole('button', { name: new RegExp(`^${name} \\(`) })).not.toBeInTheDocument());
+  ['Economics', 'Affiliates', 'Review Request', 'Affiliate posts'].forEach(name => expect(screen.queryByRole('button', { name: new RegExp(`^${name} \\(`) })).not.toBeInTheDocument());
   unmount();
   show('culture', { authToken: 'test-token' });
   expect(await screen.findByRole('button', { name: /^Economics \(/ })).toBeInTheDocument();
   expect(tab('Affiliates')).toBeInTheDocument();
   expect(tab('Review Request')).toBeInTheDocument();
+  expect(tab('Affiliate posts')).toBeInTheDocument();
 });

@@ -97,8 +97,10 @@ const ECONOMICS_SUBSECTIONS = ['Recommendations', ...Object.keys(ECONOMICS_PARTN
 // Culture sub-tabs → the list each one shows (keys of `views` below)
 const CULTURE_VIEWS = { All: 'Culture', Affiliates: 'CultureAffiliates', 'Review Request': 'CultureReviewRequests', 'Affiliate posts': 'CultureAffiliatePosts' };
 const CULTURE_SUBSECTIONS = Object.keys(CULTURE_VIEWS);
-// Creator applications and review requests are partner submissions: members-only, like Economics
-const MEMBERS_ONLY_CULTURE = ['Affiliates', 'Review Request'];
+// Creator applications, review requests and affiliate posts are members-only tabs, like Economics.
+// (Affiliate posts are everyday Culture posts too, so they still show in All.)
+const MEMBERS_ONLY_CULTURE = ['Affiliates', 'Review Request', 'Affiliate posts'];
+const LOCKED_CULTURE_NAME = { Affiliates: 'our affiliates', 'Review Request': 'review requests', 'Affiliate posts': 'affiliate posts' };
 // ?view= links → [section, tab]. Old names still work (partners, influencers, culture-influencers).
 const VIEW_PARAMS = {
   recommendations: ['Economics', 'Recommendations'],
@@ -551,7 +553,7 @@ const views = {
 Culture: visibleItems.filter(item => item.section === "Cultural" || item.category === "Culture" || item.type === "Video" || item.type === "Culture"),
 CultureAffiliates: economicsLocked ? [] : visibleItems.filter(isCreatorApplication),
 CultureReviewRequests: economicsLocked ? [] : visibleItems.filter(isReviewRequest),
-CultureAffiliatePosts: visibleItems.filter(isAffiliatePost),
+CultureAffiliatePosts: economicsLocked ? [] : visibleItems.filter(isAffiliatePost),
 Recommendations: economicsLocked ? [] : visibleItems.filter(item => item.type === "Product Recommendation" || item.type === "Recommendation"),
 ...Object.fromEntries(Object.entries(ECONOMICS_PARTNER_TABS).map(([tab, category]) => [tab, economicsLocked ? [] : visibleItems.filter(isPartnerIn(category))])),
 Marketplace: economicsLocked ? [] : marketplaceListings.filter(item => !isHiddenItem(item)),
@@ -688,8 +690,8 @@ if (event.key === 'Enter') { event.preventDefault(); if (searchOpen && suggestio
 
 {cultureLocked && (
 <div style={{ ...styles.dumaCard, textAlign: 'center' }}>
-<h3 style={{ marginTop: 0 }}>Sign in to see {cultureSection === 'Affiliates' ? 'our affiliates' : 'review requests'}</h3>
-<p style={{ color: '#555', fontSize: '14px', lineHeight: 1.6 }}>Affiliate applications and review requests are for members of The Majorities. Log in or create a free account to view them.</p>
+<h3 style={{ marginTop: 0 }}>Sign in to see {LOCKED_CULTURE_NAME[cultureSection]}</h3>
+<p style={{ color: '#555', fontSize: '14px', lineHeight: 1.6 }}>Affiliate applications, review requests and affiliate posts are for members of The Majorities. Log in or create a free account to view them.</p>
 <div style={{ display: 'flex', gap: '12px', justifyContent: 'center', flexWrap: 'wrap' }}>
 <Link to="/login" style={{ ...styles.authButton, width: 'auto', padding: '12px 28px', textDecoration: 'none', display: 'inline-block' }}>Log In</Link>
 <Link to="/signup" style={{ ...styles.authButton, width: 'auto', padding: '12px 28px', textDecoration: 'none', display: 'inline-block', backgroundColor: '#fff', color: '#1a1a1a', border: '1.5px solid #1a1a1a' }}>Create Account</Link>

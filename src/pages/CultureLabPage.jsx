@@ -14,6 +14,12 @@ import { styles } from '../utils/styles';
 import { FocusPicker, focusButtonStyle } from '../components/FocusPicker';
 import { focusPosition, withFocus } from '../utils/mediaFocus';
 
+// Thumbnail badge / button in the top-left corner of a media slot (the remove "x" is top-right)
+const thumbnailPillStyle = {
+  position: 'absolute', left: '4px', top: '4px', padding: '4px 8px', borderRadius: '999px', border: 0,
+  background: 'rgba(255,255,255,0.92)', color: '#000', fontSize: '10px', fontWeight: 700, cursor: 'pointer', lineHeight: 1.4, whiteSpace: 'nowrap',
+};
+
 export const CultureLabPage = ({ addDumaItem, userEmail, rankTitle, rankScore, authToken, onAddPoints, userAvatar }) => {
   const navigate = useNavigate();
   const isMobile = useIsMobile();
@@ -47,6 +53,10 @@ export const CultureLabPage = ({ addDumaItem, userEmail, rankTitle, rankScore, a
   const [selectedPromptIndex, setSelectedPromptIndex] = useState(null);
   const [postSubmitStatus, setCultureSubmitStatus] = useState("idle");
   const [focusSlot, setFocusSlot] = useState(null); // index of the photo whose focus is being chosen
+  const [thumbnailSlot, setThumbnailSlot] = useState(null); // slot the author picked as the thumbnail
+  // The Duma uses a post's first photo or video as its thumbnail. Until the author picks one, that's the first filled slot.
+  const filledCount = dumaSlots.filter(Boolean).length;
+  const coverSlot = thumbnailSlot !== null && dumaSlots[thumbnailSlot] ? thumbnailSlot : dumaSlots.findIndex(Boolean);
 
   useEffect(() => {
     fetch(`${BACKEND_URL}/api/duma`)
@@ -104,6 +114,7 @@ export const CultureLabPage = ({ addDumaItem, userEmail, rankTitle, rankScore, a
     const updatedSlots = [...dumaSlots];
     updatedSlots[index] = null;
     setDumaSlots(updatedSlots);
+    if (thumbnailSlot === index) setThumbnailSlot(null);
   };
 
   const handleSubmit = async (e) => {
@@ -112,7 +123,8 @@ export const CultureLabPage = ({ addDumaItem, userEmail, rankTitle, rankScore, a
     setErrorMsg("");
     setCultureSubmitStatus("uploading");
     const activePrompt = selectedPromptIndex !== null ? prompts[selectedPromptIndex] : null;
-    const filledDumaSlots = dumaSlots.filter((slot) => slot !== null);
+    // The chosen thumbnail goes first: the Duma shows a post's first photo or video as its thumbnail
+    const filledDumaSlots = [dumaSlots[coverSlot], ...dumaSlots.filter((slot, i) => slot !== null && i !== coverSlot)].filter(Boolean);
     let userAvatarSlots = [];
     if (userEmail) {
       try {
@@ -163,6 +175,7 @@ export const CultureLabPage = ({ addDumaItem, userEmail, rankTitle, rankScore, a
       if (userEmail && activePrompt?.id) markPromptCompleted(userEmail, activePrompt.id);
       setCultureSubmitStatus("saved");
       setDumaSlots(Array(6).fill(null));
+      setThumbnailSlot(null);
       setSubmitted(true);
       setTimeout(() => { navigate("/duma"); }, 1500);
     } catch (err) {
@@ -217,6 +230,11 @@ export const CultureLabPage = ({ addDumaItem, userEmail, rankTitle, rankScore, a
                   ) : (
                     <video src={slot.url} controls style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                   )}
+                  {filledCount > 1 && (idx === coverSlot ? (
+                    <span style={{ ...thumbnailPillStyle, background: '#000', color: '#fff' }}>✓ Thumbnail</span>
+                  ) : (
+                    <button type="button" style={thumbnailPillStyle} aria-label={`Use ${slot.type === 'image' ? 'photo' : 'video'} ${idx + 1} as the thumbnail`} onClick={() => setThumbnailSlot(idx)}>Set thumbnail</button>
+                  ))}
                   <button type="button" onClick={() => removeDumaSlot(idx)} style={{ position: 'absolute', top: '2px', right: '2px', background: 'rgba(231,76,60,0.85)', color: '#fff', border: 'none', borderRadius: '50%', width: '18px', height: '18px', cursor: 'pointer', fontSize: '9px', fontWeight: 'bold' }}>x</button>
                 </>
               ) : (
@@ -229,6 +247,9 @@ export const CultureLabPage = ({ addDumaItem, userEmail, rankTitle, rankScore, a
             </div>
           ))}
         </div>
+        {filledCount > 1 && (
+          <p style={{ margin: '0 0 4px', fontSize: '11px', color: '#666' }}>Tap <strong>Set thumbnail</strong> to choose the photo or video shown for your post in the Duma.</p>
+        )}
         {dumaSlots.some((slot) => slot?.type === 'image') && (
           <p style={{ margin: '0 0 8px', fontSize: '11px', color: '#666' }}>Tap <strong>Focus</strong> on a photo to choose the part that stays in view when it's cropped.</p>
         )}

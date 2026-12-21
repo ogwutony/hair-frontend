@@ -101,11 +101,17 @@ const loadSeo = () => (seoModule ||= import('../../src/utils/perspectiveSeo.mjs'
 // Thin pages (< MIN_INDEX_WORDS words, or "General Post") are noindexed by api/render.js,
 // so they are left out of the sitemap and IndexNow submissions too.
 async function sitemapUrls(items) {
-  const { isThinPerspective } = await loadSeo();
+  const { isThinPerspective, perspectivePath, dumaHubs } = await loadSeo();
   const urls = STATIC_PAGES.map(u => ({ ...u }));
-  publicPerspectives(items).filter(item => !isThinPerspective(item)).forEach(item => {
+  const posts = publicPerspectives(items);
+  // Neighborhood / city / topic hubs (/duma/deep-ellum …), dated by their newest post
+  dumaHubs(posts).filter(h => h.indexable).forEach(hub => {
+    const d = hub.items.map(itemDate).filter(Boolean).sort((a, b) => b - a)[0];
+    urls.push({ loc: hub.path, changefreq: 'daily', priority: '0.7', lastmod: d ? d.toISOString().slice(0, 10) : undefined, date: d });
+  });
+  posts.filter(item => !isThinPerspective(item)).forEach(item => {
     const d = itemDate(item);
-    urls.push({ loc: `/duma/${itemId(item)}`, changefreq: 'weekly', priority: '0.6', lastmod: d ? d.toISOString().slice(0, 10) : undefined, date: d });
+    urls.push({ loc: perspectivePath(item), changefreq: 'weekly', priority: '0.6', lastmod: d ? d.toISOString().slice(0, 10) : undefined, date: d });
   });
   return urls;
 }

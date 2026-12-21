@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { HelmetProvider } from 'react-helmet-async';
 import { DumaPage } from './DumaPage';
@@ -57,7 +57,7 @@ test('invalid marketplace responses display an error instead of empty listings',
 test('signed-out visitors must sign in to see Economics, but can still read Culture', async () => {
   const feed = [
     { _id: '555555555555555555555555', type: 'Product Recommendation', name: 'Secret recommendation', brand: 'Example', reason: 'Members only', comments: [] },
-    { _id: '666666666666666666666666', type: 'Culture', category: 'Culture', prompt: 'Open prompt', response: 'Public perspective', comments: [] },
+    { _id: '666666666666666666666666', type: 'Culture', category: 'Culture', prompt: 'Open prompt', response: 'Public perspective', location: 'Catbird, 1401 Elm St, Dallas, TX 75201, USA', comments: [] },
   ];
   global.fetch = jest.fn(async url => response(url.endsWith('/api/marketplace') ? [] : feed));
   show('recommendations', { authToken: undefined });
@@ -66,53 +66,62 @@ test('signed-out visitors must sign in to see Economics, but can still read Cult
   expect(screen.queryByText(/Secret recommendation/)).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: /^Economics/ })).toHaveTextContent('Economics (🔒)');
   fireEvent.click(screen.getByRole('button', { name: /^Culture/ }));
-  expect(await screen.findByText('Public perspective')).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: 'Catbird' })).toBeInTheDocument();
   expect(screen.queryByRole('heading', { name: 'Sign in to see Economics' })).not.toBeInTheDocument();
   // Once they leave the shared Economics link, the members-only tab is hidden
   expect(screen.queryByRole('button', { name: /^Economics/ })).not.toBeInTheDocument();
 });
 
-test('a single feed photo is shown whole, not cropped', async () => {
-  const post = { _id: 'eeeeeeeeeeeeeeeeeeeeeeee', type: 'Culture', category: 'Culture', prompt: 'P', response: 'R', mediaUrls: ['https://res.cloudinary.com/demo/image/upload/v1/user_media/tall.jpg'], comments: [] };
-  global.fetch = jest.fn(async url => (url.endsWith('/api/duma') ? response([post]) : response([])));
-  show('culture');
-  const img = await screen.findByAltText('Attachment 1');
-  expect(img.style.objectFit).toBe('contain');
-  expect(img.style.height).toBe('auto');
-  expect(img.style.maxHeight).toBe('600px');
-});
+const venuePost = (extra) => ({ type: 'Culture', category: 'Culture', prompt: "What's your go-to date night spot?", response: 'Great DJ and no cover.', location: 'Cash Cow, 402 N Good Latimer Expy, Dallas, TX 75204', comments: [], ...extra });
 
-test('cropped grid photos without a focus point keep their top in view', async () => {
-  const post = { _id: 'dddddddddddddddddddddddd', type: 'Culture', category: 'Culture', prompt: 'P', response: 'R', mediaUrls: ['https://res.cloudinary.com/demo/image/upload/v1/user_media/a.jpg', 'https://res.cloudinary.com/demo/image/upload/v1/user_media/b.jpg'], comments: [] };
+test('reviews show as a clean grid: photo, venue heading linking to the review, neighborhood and rating', async () => {
+  const post = venuePost({ _id: 'eeeeeeeeeeeeeeeeeeeeeeee', rating: 5, mediaUrls: ['https://res.cloudinary.com/demo/image/upload/v1/user_media/tall.jpg#focus=30,10'] });
   global.fetch = jest.fn(async url => (url.endsWith('/api/duma') ? response([post]) : response([])));
-  show('culture');
-  const img = await screen.findByAltText('Attachment 1');
+  show('culture', { authToken: null });
+  const link = await screen.findByRole('link', { name: 'Cash Cow' });
+  expect(link).toHaveAttribute('href', '/duma/cash-cow-deep-ellum-dallas-review-eeeeeeeeeeeeeeeeeeeeeeee');
+  expect(link.closest('h3')).not.toBeNull();
+  expect(screen.getByText('Deep Ellum ·', { exact: false })).toHaveTextContent('Deep Ellum · ★ 5.0');
+  const img = link.closest('article').querySelector('img');
   expect(img.style.objectFit).toBe('cover');
-  expect(img.style.objectPosition).toBe('50% 0%');
-});
-
-test('cropped grid photos stay centred on the focus point their author chose', async () => {
-  const post = { _id: 'ffffffffffffffffffffffff', type: 'Culture', category: 'Culture', prompt: 'P', response: 'R', mediaUrls: ['https://res.cloudinary.com/demo/image/upload/v1/user_media/pitch.jpg#focus=30,10', 'https://res.cloudinary.com/demo/image/upload/v1/user_media/b.jpg'], comments: [] };
-  global.fetch = jest.fn(async url => (url.endsWith('/api/duma') ? response([post]) : response([])));
-  show('culture');
-  const img = await screen.findByAltText('Attachment 1');
   expect(img.style.objectPosition).toBe('30% 10%');
   expect(img.getAttribute('src')).not.toContain('#focus');
+  // No clutter on the grid: those live on the review page
+  expect(screen.queryByText(/Prompt:/)).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /Share to/ })).not.toBeInTheDocument();
+  expect(screen.queryByText(/Comments \(/)).not.toBeInTheDocument();
+  expect(screen.queryByText('Great DJ and no cover.')).not.toBeInTheDocument();
 });
 
-test('the "Become a creator" invite shows to non-affiliates only', async () => {
-  const application = { _id: '999999999999999999999999', type: 'Partner', partnerCategory: 'Creator / Influencer Partners', company: 'Ada', submittedBy: 'ada@example.com', mediaUrls: [], comments: [] };
-  global.fetch = jest.fn(async url => (url.endsWith('/api/duma') ? response([application]) : response([])));
-  const view = show('influencers', { userEmail: 'someone@example.com' });
-  expect(await screen.findByText(/We need new affiliates\./)).toBeInTheDocument();
-  expect(screen.getByRole('link', { name: 'Become a creator →' })).toBeInTheDocument();
-  view.unmount();
+test('posts without a place stay out of the nightlife feed, and empty tabs are hidden', async () => {
+  const feed = [
+    venuePost({ _id: 'dddddddddddddddddddddddd' }),
+    { _id: 'cccccccccccccccccccccccc', type: 'Culture', category: 'Culture', prompt: 'Drop your best hack for treating razor bumps!', response: 'Exfoliate.', location: 'Dallas, TX, USA', comments: [] },
+  ];
+  global.fetch = jest.fn(async url => (url.endsWith('/api/duma') ? response(feed) : response([])));
+  show('culture', { authToken: null });
+  expect(await screen.findByRole('link', { name: 'Cash Cow' })).toBeInTheDocument();
+  expect(screen.queryByText(/razor bumps/)).not.toBeInTheDocument();
+  expect(screen.getByText('1 spot')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /^Affiliate posts/ })).not.toBeInTheDocument();
+});
 
-  // Ada already applied, so she isn't invited again
-  show('influencers', { userEmail: 'Ada@example.com' });
-  expect(await screen.findByRole('heading', { name: 'Ada joined as a Creator / Influencer partner' })).toBeInTheDocument();
-  expect(screen.queryByText(/We need new affiliates/)).not.toBeInTheDocument();
-  expect(screen.queryByRole('link', { name: 'Become a creator →' })).not.toBeInTheDocument();
+test('the neighborhood filter narrows the grid', async () => {
+  const feed = [
+    venuePost({ _id: 'a1a1a1a1a1a1a1a1a1a1a1a1' }),
+    venuePost({ _id: 'a2a2a2a2a2a2a2a2a2a2a2a2', location: 'Nowhere Deep Ellum, 2826 Elm St, Dallas, TX 75226, USA' }),
+    venuePost({ _id: 'a3a3a3a3a3a3a3a3a3a3a3a3', location: 'Marlowe Lounge, 2912 McKinney Ave, Dallas, TX 75204' }),
+    venuePost({ _id: 'a4a4a4a4a4a4a4a4a4a4a4a4', location: 'The Standard Pour, 2900 McKinney Ave, Dallas, TX 75204, USA' }),
+  ];
+  global.fetch = jest.fn(async url => (url.endsWith('/api/duma') ? response(feed) : response([])));
+  show('culture', { authToken: null });
+  expect(await screen.findByText('4 spots')).toBeInTheDocument();
+  fireEvent.change(screen.getByRole('combobox', { name: 'Neighborhood' }), { target: { value: 'uptown-dallas' } });
+  expect(screen.getByText('2 spots')).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Marlowe Lounge' })).toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: 'Cash Cow' })).not.toBeInTheDocument();
+  // the directory above the footer keeps plain links to every hub
+  expect(within(screen.getByRole('navigation', { name: 'Browse the Duma' })).getByRole('link', { name: 'Deep Ellum' })).toHaveAttribute('href', '/duma/deep-ellum');
 });
 
 // One of each kind of post, as /api/duma returns them
@@ -124,7 +133,7 @@ const FEED = [
   { _id: 'a00000000000000000000004', type: 'Partner', partnerCategory: 'Community / Venue Partners', company: 'Run Club Dallas', comments: [] },
   { _id: 'a00000000000000000000005', type: 'Partner', partnerCategory: 'Marketplace Access', company: 'Shea Shop', comments: [] },
   // A creator's everyday post: the server tags it influencer, but it isn't an affiliate post
-  { _id: 'a00000000000000000000006', type: 'Culture', category: 'Culture', influencer: true, prompt: 'Fun local spot?', response: 'Mavericks is the best.', comments: [] },
+  { _id: 'a00000000000000000000006', type: 'Culture', category: 'Culture', influencer: true, prompt: 'Fun local spot?', response: 'Mavericks is the best.', location: 'Mavericks Dance Hall, 5866 Grandscape Blvd, The Colony, TX 75056', comments: [] },
   // Posted from the Creator Task Checklist on themajorities.com/pages/influencers
   { _id: 'a00000000000000000000007', type: 'Culture', category: 'Culture', influencer: true, creatorReview: true, prompt: 'Ada on The Majorities Shampoo - 100ml', response: 'Lovely lather.', productTitle: 'The Majorities Shampoo - 100ml', productUrl: 'https://themajorities.com/products/the-majorities-shampoo', comments: [] },
 ];
@@ -177,7 +186,7 @@ test('Culture has All, Affiliates, Review Request and Affiliate posts tabs, each
 
   // Everyday posts (affiliate or not) are in All
   fireEvent.click(tab('All'));
-  expect(await screen.findByText('Mavericks is the best.')).toBeInTheDocument();
+  expect(await screen.findByRole('link', { name: 'Mavericks Dance Hall' })).toBeInTheDocument();
 });
 
 test('old Duma links still open the matching tab', async () => {

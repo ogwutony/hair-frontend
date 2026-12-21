@@ -17,6 +17,8 @@ import { ImageLightbox, sizedImageUrl } from '../components/ImageLightbox';
 import { useModeration } from '../utils/moderation';
 import { isPersistedDumaId, fetchDumaFeed } from '../utils/dumaApi';
 import { focusPosition, getFocus, isVideoMediaUrl, stripFocus } from '../utils/mediaFocus';
+import { cardImage, dumaHubs, isNightlifePost, perspectivePath } from '../utils/perspectiveSeo.mjs';
+import { DumaDirectory, ReviewCard, StoreCallout, isPublicPerspective } from '../components/DumaSeoLinks';
 
 // Only index public post content and location tags, never private partner fields.
 // Video tile for Duma posts: loads nothing until played (a feed can hold 100+ videos) and
@@ -69,6 +71,48 @@ const searchSuggestions = (items, query) => {
     return true;
   }).sort((a, b) => Number(normalizeSearch(b).startsWith(normalized)) - Number(normalizeSearch(a).startsWith(normalized))).slice(0, 6);
 };
+
+// Storefront look (themajorities.com): white page, Inter, tight bold headings, black pill
+// buttons, a quiet filter row and a borderless 4-column grid.
+const DUMA_PAGE_CSS = `
+.duma-page { color:#000; }
+.duma-hero { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.1fr); gap:48px; align-items:center; margin:0 0 56px; }
+.duma-eyebrow { margin:0 0 14px; font-size:12px; text-transform:uppercase; letter-spacing:.2em; color:#333; }
+.duma-hero h1 { margin:0 0 14px; font-size:44px; line-height:1.08; font-weight:700; letter-spacing:-.02em; color:#000; }
+.duma-sub { margin:0 0 28px; font-size:16px; line-height:1.5; color:#555; max-width:440px; }
+.duma-pill { display:inline-block; background:#000; color:#fff; border-radius:999px; padding:14px 28px; font-size:14px; font-weight:600; text-decoration:none; }
+.duma-pill:hover { opacity:.85; }
+.duma-hero-photos { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.duma-hero-photos a { display:block; aspect-ratio:5/4; overflow:hidden; border-radius:8px; background:#f5f5f5; }
+.duma-hero-photos.n3 a:first-child { grid-row:span 2; aspect-ratio:auto; }
+.duma-hero-photos.n1 { grid-template-columns:1fr; }
+.duma-hero-photos img { width:100%; height:100%; object-fit:cover; display:block; }
+.duma-tabs { display:flex; gap:24px; border-bottom:1px solid #eee; margin:0 0 28px; }
+.duma-tabs button { background:none; border:0; border-bottom:2px solid transparent; padding:10px 0; margin-bottom:-1px; font:inherit; font-size:14px; color:#666; cursor:pointer; }
+.duma-tabs button[aria-pressed="true"] { color:#000; border-bottom-color:#000; font-weight:600; }
+.duma-explore { display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; margin:0 0 20px; }
+.duma-explore h2 { margin:0; font-size:22px; font-weight:600; letter-spacing:-.02em; }
+.duma-explore-controls { display:flex; align-items:center; gap:22px; flex-wrap:wrap; }
+.duma-explore select { appearance:none; -webkit-appearance:none; border:0; border-bottom:1px solid transparent; background:transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23333' stroke-width='1.2'/%3E%3C/svg%3E") no-repeat right center; padding:4px 18px 4px 0; font:inherit; font-size:14px; color:#333; cursor:pointer; max-width:220px; field-sizing:content; }
+.duma-explore select:hover, .duma-explore select:focus, .duma-explore select.on { border-bottom-color:#000; color:#000; outline:none; }
+.duma-count { font-size:14px; color:#888; }
+.duma-search-toggle { width:32px; height:32px; display:grid; place-items:center; background:none; border:0; cursor:pointer; padding:0; }
+.duma-search-toggle svg { width:20px; height:20px; fill:none; stroke:#000; stroke-width:1.6; }
+.duma-culture-search { margin:0 0 20px; }
+.duma-culture-search .duma-search { position:relative; }
+.duma-filters-note { margin:-8px 0 18px; font-size:13px; color:#666; }
+.duma-filters-note button { background:none; border:0; padding:0; font:inherit; color:#000; text-decoration:underline; cursor:pointer; }
+.duma-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:40px 24px; }
+@media(max-width:1000px) { .duma-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+@media(max-width:760px) {
+  .duma-hero { grid-template-columns:1fr; gap:28px; margin-bottom:40px; }
+  .duma-hero h1 { font-size:32px; }
+  .duma-hero-photos { grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
+  .duma-hero-photos a, .duma-hero-photos.n3 a:first-child { aspect-ratio:3/4; grid-row:auto; }
+  .duma-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:28px 14px; }
+  .duma-explore-controls { gap:16px; }
+}
+`;
 
 const EMPTY_LIST = []; // stable default so effects keyed on it don't re-run every render
 
@@ -198,6 +242,10 @@ const [commentText, setCommentText] = useState({});
 const [commentImages, setCommentImages] = useState({});
 const [commentSubmitting, setCommentSubmitting] = useState({});
 const [searchQuery, setSearchQuery] = useState('');
+// "Explore the spots" row: hub filters (slugs), sort order and the search toggle
+const [spotFilter, setSpotFilter] = useState({ area: '', city: '', topic: '' });
+const [spotSort, setSpotSort] = useState('newest');
+const [searchShown, setSearchShown] = useState(false);
 const [searchOpen, setSearchOpen] = useState(false);
 const [activeSuggestion, setActiveSuggestion] = useState(-1);
 const searchRef = useRef(null);
@@ -216,16 +264,6 @@ const getItemId = (itemOrId) => String(typeof itemOrId === 'object' ? itemOrId?.
 
 const isFeaturedContributor = (item) =>
 item.featuredOnInstagram || item.socialEngagement >= 100 || voteCount(item, 'yes') >= 10;
-
-const sharePost = async (item, platform) => {
-const shareText = `${item.prompt || 'A perspective from The Majorities'}\n${item.response || item.reason || item.desc || ''}\n#TheMajorities`;
-try {
-await navigator.clipboard.writeText(shareText);
-} catch {
-// Opening the platform still lets the customer share manually when clipboard access is unavailable.
-}
-window.open(platform === 'instagram' ? 'https://www.instagram.com/' : 'https://www.tiktok.com/', '_blank', 'noopener,noreferrer');
-};
 
 useEffect(() => {
 const controller = new AbortController();
@@ -550,7 +588,9 @@ const isAffiliate = influencerApplied || (!!userEmail && dumaItems.some(item => 
 // visitors get a sign-in prompt, and those posts are left out of counts and search suggestions.
 const economicsLocked = !authToken;
 const views = {
-Culture: visibleItems.filter(item => item.section === "Cultural" || item.category === "Culture" || item.type === "Video" || item.type === "Culture"),
+// The feed is nightlife, bars and restaurants: posts tied to a venue or street address.
+// Off-topic posts (no place) keep their own pages and stay on /perspectives.
+Culture: visibleItems.filter(item => (item.section === "Cultural" || item.category === "Culture" || item.type === "Video" || item.type === "Culture") && isNightlifePost(item)),
 CultureAffiliates: economicsLocked ? [] : visibleItems.filter(isCreatorApplication),
 CultureReviewRequests: economicsLocked ? [] : visibleItems.filter(isReviewRequest),
 CultureAffiliatePosts: economicsLocked ? [] : visibleItems.filter(isAffiliatePost),
@@ -562,6 +602,8 @@ Marketplace: economicsLocked ? [] : marketplaceListings.filter(item => !isHidden
 const activeView = activeSection === 'Economics' ? economicsSection : CULTURE_VIEWS[cultureSection];
 const isCultureView = activeSection === 'Culture';
 const cultureLocked = isCultureView && economicsLocked && MEMBERS_ONLY_CULTURE.includes(cultureSection);
+// Neighborhood / city / topic hub links (/duma/deep-ellum …), from the public posts only
+const hubs = dumaHubs(views.Culture.filter(isPublicPerspective));
 const sectionCounts = {
 Culture: views.Culture.length,
 Economics: new Set(ECONOMICS_SUBSECTIONS.flatMap(key => views[key].map(item => item._id || item.id))).size,
@@ -579,12 +621,24 @@ const viewLabel = activeSection === 'Economics' ? `Economics › ${economicsSect
 // Signed-out visitors don't see the members-only tabs at all; they appear once the person logs in.
 // A tab stays only while it is the one on screen (a shared link such as ?section=economics), so its sign-in prompt has a label.
 const visibleSections = Object.keys(sectionCounts).filter(section => !economicsLocked || section !== 'Economics' || activeSection === section);
-const visibleCultureSubsections = CULTURE_SUBSECTIONS.filter(sub => !economicsLocked || !MEMBERS_ONLY_CULTURE.includes(sub) || cultureSection === sub);
+const visibleCultureSubsections = CULTURE_SUBSECTIONS.filter(sub => (!economicsLocked || !MEMBERS_ONLY_CULTURE.includes(sub) || cultureSection === sub)
+  // Empty tabs stay hidden until they have posts (or are the one on screen)
+  && (sub === 'All' || cultureSection === sub || dumaLoading || views[CULTURE_VIEWS[sub]].length > 0 || (MEMBERS_ONLY_CULTURE.includes(sub) && !economicsLocked)));
 const cultureSubCount = sub => (economicsLocked && MEMBERS_ONLY_CULTURE.includes(sub) ? '🔒' : dumaLoading ? '…' : dumaError ? '—' : views[CULTURE_VIEWS[sub]].length);
 // Lower-case name of what is loading or failed, e.g. "affiliate posts"
 const activeViewName = (activeSection === 'Economics' ? economicsSection : cultureSection === 'All' ? 'Culture' : cultureSection).toLowerCase();
 const suggestions = searchSuggestions(views[activeView], searchQuery);
-const culturalItems = (isCultureView ? views[activeView] : []).filter(item => matchesSearch(item, searchQuery));
+const hubIds = slug => new Set(((hubs.find(h => h.slug === slug) || {}).items || []).map(i => String(i._id || i.id)));
+const spotSets = Object.values(spotFilter).filter(Boolean).map(hubIds);
+const ratingOf = item => (Number.isInteger(Number(item.rating)) ? Number(item.rating) : 0);
+const timeOf = item => new Date(item.createdAt || item.updatedAt || 0).getTime() || 0;
+const culturalItems = (isCultureView ? views[activeView] : [])
+  .filter(item => matchesSearch(item, searchQuery))
+  .filter(item => cultureSection !== 'All' || spotSets.every(set => set.has(String(item._id || item.id))))
+  .sort((a, b) => (cultureSection === 'All' && spotSort === 'rating' ? ratingOf(b) - ratingOf(a) : 0) || (cultureSection === 'All' ? timeOf(b) - timeOf(a) : 0));
+// Hero photos: the best-rated, newest venue posts that have a picture
+const heroPicks = [...views.Culture].filter(item => cardImage(item))
+  .sort((a, b) => (ratingOf(b) - ratingOf(a)) || (timeOf(b) - timeOf(a))).slice(0, 4);
 const recommendationItems = views.Recommendations.filter(item => matchesSearch(item, searchQuery));
 const partnerTabCategory = activeSection === 'Economics' ? ECONOMICS_PARTNER_TABS[economicsSection] : null;
 const partnerItems = partnerTabCategory ? views[economicsSection].filter(item => matchesSearch(item, searchQuery)) : [];
@@ -599,10 +653,11 @@ searchRef.current?.focus();
 };
 
 return (
-<div style={{ padding: isMobile ? '25px 16px' : '40px 60px', maxWidth: '1100px', margin: '0 auto', flex: '1 1 auto', minWidth: 0 }}>
+<div className="duma-page" style={{ padding: isMobile ? '24px 16px' : '48px 40px', maxWidth: '1180px', margin: '0 auto', flex: '1 1 auto', minWidth: 0, boxSizing: 'border-box', background: '#fff' }}>
+<style>{DUMA_PAGE_CSS}</style>
 <Helmet>
-<title>The Duma | The Majorities</title>
-<meta name="description" content="The Majorities Duma — explore culture and economics (recommendations, partners, and the marketplace) from our community." />
+<title>The Duma | Dallas Nightlife, Bar &amp; Restaurant Reviews</title>
+<meta name="description" content="Nightlife, bar, and restaurant reviews across Dallas, Austin, Fort Worth, and Addison — cover charges, dress codes, music, and honest local vibes." />
 <link rel="canonical" href="https://community.themajorities.com/duma" />
 </Helmet>
 {socialFeedUrl && (
@@ -625,13 +680,71 @@ setSocialFeedUnavailable(false);
 )}
 </section>
 )}
-<div style={{ display: 'flex', flexDirection: isMobile ? 'column' : 'row', justifyContent: 'space-between', alignItems: isMobile ? 'flex-start' : 'center', marginBottom: '30px', gap: isMobile ? '15px' : '0' }}>
-<div>
-<h2 style={{ marginBottom: '6px' }}>The Majorities' Duma</h2>
-<p style={{ color: '#666', fontSize: '14px', margin: 0 }}>Culture and Economics — recommendations, partners, and the marketplace. Vote to shape The Majorities.</p>
+<section className="duma-hero" aria-labelledby="duma-title">
+<div className="duma-hero-text">
+<p className="duma-eyebrow">The Duma</p>
+<h1 id="duma-title">Nightlife, bar, and restaurant reviews.</h1>
+<p className="duma-sub">Honest takes from people who went — cover, dress code, music and the vibe.</p>
+<Link to={authToken ? '/culture' : '/login'} className="duma-pill">Write a review</Link>
 </div>
-{userEmail && rankTitle && <div style={{ width: isMobile ? '100%' : 'auto' }}><CredentialHeader email={userEmail} rankTitle={getRankTitle(rankScore)} rankScore={rankScore} avatarUrl={userAvatar} /></div>}
+{heroPicks.length > 0 && (
+<div className={`duma-hero-photos n${heroPicks.length}`} aria-hidden="true">
+{heroPicks.map(item => { const img = cardImage(item, 720); return (
+<Link key={item._id || item.id} to={perspectivePath(item)} tabIndex={-1}><img src={img.src} alt="" style={{ objectPosition: img.position }} onError={e => { e.currentTarget.style.visibility = 'hidden'; }} /></Link>
+); })}
 </div>
+)}
+</section>
+{/* Members see more than one section; visitors only have the reviews, so no tabs for them */}
+{visibleSections.length > 1 && (
+<div className="duma-tabs" aria-label="Duma sections">
+{visibleSections.map(section => <button key={section} type="button" aria-pressed={activeSection === section} onClick={() => { setActiveSection(section); resetSearchUi(); }}>{section} ({countLabel(section)})</button>)}
+</div>
+)}
+{isCultureView && (
+<div className="duma-explore">
+<h2>Explore the spots</h2>
+<div className="duma-explore-controls">
+{cultureSection === 'All' && [['area', 'Neighborhood'], ['city', 'City'], ['topic', 'Vibe']].map(([kind, label]) => {
+const options = hubs.filter(h => h.kind === kind);
+if (!options.length) return null;
+return (
+<select key={kind} aria-label={label} value={spotFilter[kind]} onChange={e => setSpotFilter(prev => ({ ...prev, [kind]: e.target.value }))} className={spotFilter[kind] ? 'on' : ''}>
+<option value="">{label}</option>
+{options.map(h => <option key={h.slug} value={h.slug}>{h.short || h.name}</option>)}
+</select>
+);
+})}
+{cultureSection === 'All' && (
+<select aria-label="Sort" value={spotSort} onChange={e => setSpotSort(e.target.value)}>
+<option value="newest">Sort: Newest</option>
+<option value="rating">Sort: Top rated</option>
+</select>
+)}
+<span className="duma-count">{dumaLoading ? '' : `${culturalItems.length} ${culturalItems.length === 1 ? 'spot' : 'spots'}`}</span>
+<button type="button" className="duma-search-toggle" aria-label="Search" aria-expanded={searchShown || !!searchQuery} onClick={() => { setSearchShown(v => !v); setTimeout(() => searchRef.current?.focus(), 0); }}>
+<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></svg>
+</button>
+</div>
+</div>
+)}
+{isCultureView && (searchShown || searchQuery) && <div className="duma-culture-search"><div className="duma-search" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setSearchOpen(false); }}>
+<input ref={searchRef} type="search" role="combobox" aria-label="Search Duma posts" aria-autocomplete="list" aria-expanded={searchOpen && suggestions.length > 0} aria-controls="duma-search-suggestions" aria-activedescendant={searchOpen && activeSuggestion >= 0 && suggestions[activeSuggestion] ? `duma-suggestion-${activeSuggestion}` : undefined} placeholder="Search by name, city, ZIP code, or address..." value={searchQuery} onFocus={() => setSearchOpen(true)} onChange={event => { setSearchQuery(event.target.value); setSearchOpen(true); setActiveSuggestion(-1); }} onKeyDown={event => {
+if (event.key === 'Escape') { setSearchOpen(false); setActiveSuggestion(-1); }
+if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && suggestions.length) {
+event.preventDefault(); setSearchOpen(true); setActiveSuggestion(index => (index + (event.key === 'ArrowDown' ? 1 : suggestions.length - 1) + suggestions.length) % suggestions.length);
+}
+if (event.key === 'Enter') { event.preventDefault(); if (searchOpen && suggestions[activeSuggestion]) chooseSuggestion(suggestions[activeSuggestion]); else setSearchOpen(false); }
+}} style={{ width:'100%', boxSizing:'border-box', height:36, padding:'6px 12px', border:'1px solid #aaa', borderRadius:8, fontSize:16 }} />
+{searchOpen && suggestions.length > 0 && <ul id="duma-search-suggestions" role="listbox" aria-label="Search suggestions" style={{ position:'absolute', top:'100%', left:0, right:0, zIndex:20, margin:'4px 0 0', padding:4, listStyle:'none', background:'#fff', border:'1px solid #ddd', borderRadius:8, boxShadow:'0 4px 12px #0002' }}>
+{suggestions.map((value, index) => <li key={value} id={`duma-suggestion-${index}`} role="option" aria-selected={index === activeSuggestion} onMouseDown={event => event.preventDefault()} onClick={() => chooseSuggestion(value)} style={{ padding:'12px', cursor:'pointer', overflowWrap:'anywhere', background:index === activeSuggestion ? '#eee' : '#fff' }}>{value}</li>)}
+</ul>}
+</div>
+</div>}
+{isCultureView && Object.values(spotFilter).some(Boolean) && cultureSection === 'All' && (
+<p className="duma-filters-note">Filtered by {hubs.filter(h => Object.values(spotFilter).includes(h.slug)).map(h => h.short || h.name).join(' · ')} · <button type="button" onClick={() => setSpotFilter({ area: '', city: '', topic: '' })}>Clear</button></p>
+)}
+{!isCultureView && (
 <div className="duma-controls">
 <style>{`
 .duma-controls { display:flex; align-items:center; gap:12px; margin-bottom:20px; border-bottom:2px solid #eee; padding-bottom:15px; }
@@ -640,9 +753,6 @@ setSocialFeedUnavailable(false);
 .duma-controls > a { justify-content:center; white-space:nowrap; }
 @media(max-width:1100px) { .duma-controls { flex-direction:column; align-items:stretch; } .duma-search { flex:auto; width:100%; } .duma-controls > a { margin-left:0 !important; } }
 `}</style>
-<div className="duma-categories" aria-label="Duma categories">
-{visibleSections.map(section => <button key={section} type="button" aria-pressed={activeSection === section} onClick={() => { setActiveSection(section); resetSearchUi(); }} style={{ padding: '10px 12px', backgroundColor: activeSection === section ? '#222' : '#f5f5f5', color: activeSection === section ? '#fff' : '#222', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: '600', fontSize: '14px', flexShrink: 0 }}>{section} ({countLabel(section)})</button>)}
-</div>
 <div className="duma-search" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setSearchOpen(false); }}>
 <input ref={searchRef} type="search" role="combobox" aria-label="Search Duma posts" aria-autocomplete="list" aria-expanded={searchOpen && suggestions.length > 0} aria-controls="duma-search-suggestions" aria-activedescendant={searchOpen && activeSuggestion >= 0 && suggestions[activeSuggestion] ? `duma-suggestion-${activeSuggestion}` : undefined} placeholder="Search by name, city, ZIP code, or address..." value={searchQuery} onFocus={() => setSearchOpen(true)} onChange={event => { setSearchQuery(event.target.value); setSearchOpen(true); setActiveSuggestion(-1); }} onKeyDown={event => {
 if (event.key === 'Escape') { setSearchOpen(false); setActiveSuggestion(-1); }
@@ -657,8 +767,9 @@ if (event.key === 'Enter') { event.preventDefault(); if (searchOpen && suggestio
 </div>
 <Link to={authToken ? '/culture' : '/login'} style={{ padding: '8px 14px', backgroundColor: '#222', color: '#fff', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: '600', fontSize: '13px', marginLeft: isMobile ? '0' : 'auto', flexShrink: 0, textDecoration: 'none', display: 'flex', alignItems: 'center' }}>{authToken ? '+ Share Your Perspective' : 'Log in to Share'}</Link>
 </div>
+)}
 
-{activeSection === 'Culture' && (
+{activeSection === 'Culture' && visibleCultureSubsections.length > 1 && (
 <div className="duma-subsections" aria-label="Culture sections" style={{ display: 'flex', gap: '8px', overflowX: 'auto', marginBottom: '20px' }}>
 {visibleCultureSubsections.map(sub => <button key={sub} type="button" aria-pressed={cultureSection === sub} onClick={() => { setCultureSection(sub); resetSearchUi(); }} style={{ padding: '7px 12px', backgroundColor: cultureSection === sub ? '#fff' : '#f5f5f5', color: '#222', border: cultureSection === sub ? '2px solid #222' : '2px solid transparent', borderRadius: '999px', cursor: 'pointer', fontWeight: '600', fontSize: '13px', flexShrink: 0 }}>{sub} ({cultureSubCount(sub)})</button>)}
 </div>
@@ -716,7 +827,18 @@ Want The Majorities to review your restaurant, bar, event, or product?{' '}
 <p style={{ color: '#555', fontSize: '14px', margin: '0 0 16px' }}>Product reviews from our affiliates, posted from the Creator Task Checklist.</p>
 )}
 {culturalItems.length === 0 ? (
-<div style={{ ...styles.dumaCard, textAlign: 'center', color: '#888' }}>{searchQuery.trim() ? 'No matching posts. Try another search or clear the search.' : CULTURE_EMPTY_TEXT[cultureSection]}</div>
+<div style={{ padding: '48px 0', textAlign: 'center', color: '#888' }}>{searchQuery.trim() || Object.values(spotFilter).some(Boolean) ? 'No spots match. Try another search or clear the filters.' : CULTURE_EMPTY_TEXT[cultureSection]}</div>
+) : cultureSection === 'All' ? (
+<div className="duma-grid">
+{culturalItems.map(item => {
+const itemId = String(item._id || item.id || '');
+return (
+<ReviewCard key={itemId} item={item} corner={authToken ? (
+<ContentActions variant="menu" contentId={itemId} contentType="duma" authorEmail={item.submittedBy} authorName={item.submitterDisplayName} authToken={authToken} userEmail={userEmail} onEdit={() => setEditingItem(item)} onDelete={() => handleDeletePost(itemId)} showMessage onAddUser={item.submittedBy && !following.includes(item.submittedBy) ? onFollowUser : undefined} />
+) : null} />
+);
+})}
+</div>
 ) : (
 culturalItems.map((item, index) => {
 const itemId = item._id || item.id;
@@ -773,20 +895,14 @@ profileLink={`/perspectives?person=${encodeURIComponent(item.submittedBy)}`}
 <span style={{ ...styles.typeTag, display: 'inline-block', marginTop: '12px' }}>Creator Review</span>
 <h4 style={{ marginTop: '10px', marginBottom: '8px', color: '#222' }}>{item.prompt}</h4>
 </>
-) : (
-<h4 style={{ marginTop: '12px', marginBottom: '8px', color: '#555' }}>Prompt: "{item.prompt || 'What makes a person beautiful?'}"</h4>
-)}
+) : null}
 {item.type !== 'Partner' && <p style={{ color: '#222', fontSize: '14px', lineHeight: '1.6', marginBottom: '14px' }}>{item.response || item.reason || item.desc}</p>}
 {item.creatorReview && /^https:\/\/themajorities\.com\/products\/[a-z0-9-]+$/.test(item.productUrl || '') && (
 <a href={item.productUrl} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-block', fontSize: '13px', fontWeight: 600, color: '#1f5a46', marginBottom: '14px', marginRight: '16px' }}>View {item.productTitle || 'the product'} →</a>
 )}
 {/^[a-f0-9]{24}$/i.test(String(itemId || '')) && (
-<Link to={`/duma/${itemId}`} style={{ display: 'inline-block', fontSize: '12px', fontWeight: 600, color: '#1f4f99', marginBottom: '14px' }}>Read full perspective →</Link>
+<Link to={perspectivePath(item, String(itemId))} style={{ display: 'inline-block', fontSize: '13px', fontWeight: 600, color: '#1f4f99', marginBottom: '14px' }}>Read more →</Link>
 )}
-<div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '14px' }}>
-<button type="button" onClick={() => sharePost(item, 'instagram')} style={{ border: '1px solid #c13584', background: '#fff', color: '#c13584', borderRadius: '6px', padding: '7px 10px', cursor: 'pointer', fontSize: '12px', fontWeight: '700' }}>Share to Instagram</button>
-<button type="button" onClick={() => sharePost(item, 'tiktok')} style={{ border: '1px solid #222', background: '#fff', color: '#222', borderRadius: '6px', padding: '7px 10px', cursor: 'pointer', fontSize: '12px', fontWeight: '700' }}>Share to TikTok</button>
-</div>
 
 {/* MEDIA DISPLAY: renders uploaded images or videos inline */}
 {renderMedia(item)}
@@ -1072,6 +1188,8 @@ onClose={() => setLightbox(null)}
 {editingItem && (
 <EditDumaPostModal item={editingItem} authToken={authToken} onClose={() => setEditingItem(null)} onSaved={handlePostEdited} />
 )}
+{isCultureView && <StoreCallout where="Dallas" />}
+{isCultureView && <DumaDirectory hubs={hubs} />}
 </div>
 );
 };

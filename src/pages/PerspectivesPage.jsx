@@ -15,6 +15,7 @@ import { StarRatingDisplay } from '../components/StarRating';
 import { GuestSubmissionPrompt } from '../components/GuestSubmissionPrompt';
 import { Helmet } from 'react-helmet-async';
 import { useModeration } from '../utils/moderation';
+import { perspectiveLinkText, perspectivePath } from '../utils/perspectiveSeo.mjs';
 
 const EMPTY_LIST = []; // stable default so effects keyed on it don't re-run every render
 
@@ -370,7 +371,7 @@ export const PerspectivesPage = ({ items, authToken, userEmail, rankTitle, rankS
               <h4 style={{ marginTop: '12px', marginBottom: '8px', color: '#555' }}>Prompt: "{item.prompt || 'What makes a person beautiful?'}"</h4>
               <p style={{ color: '#222', fontSize: '14px', lineHeight: '1.6' }}>{item.response || item.reason || item.desc}</p>
               {/^[a-f0-9]{24}$/i.test(String(item._id || item.id || '')) && (
-                <Link to={`/duma/${item._id || item.id}`} style={{ fontSize: '12px', fontWeight: 600, color: '#1f4f99' }}>Read full perspective →</Link>
+                <Link to={perspectivePath(item)} style={{ fontSize: '12px', fontWeight: 600, color: '#1f4f99' }}>{perspectiveLinkText(item)}</Link>
               )}
 
               {(() => {

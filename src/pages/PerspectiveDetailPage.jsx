@@ -1,8 +1,9 @@
 // src/pages/PerspectiveDetailPage.jsx
-// One Duma perspective on its own public URL (/duma/:id) so it can be read,
-// shared and indexed. Voting, posting and messaging stay members-only.
+// One Duma perspective on its own public URL (/duma/<venue-slug>-<id>) so it can be
+// read, shared and indexed. Voting, posting and messaging stay members-only.
+// /duma/<slug> without an id is a neighborhood / city / topic hub (DumaHubPage).
 import React, { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, Navigate, useParams } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { CredentialHeader } from '../components/CredentialHeader';
 import { GuestSubmissionPrompt } from '../components/GuestSubmissionPrompt';
@@ -11,15 +12,15 @@ import { StarRatingDisplay } from '../components/StarRating';
 import { BACKEND_URL } from '../utils/constants';
 import { getRankTitle, normalizeMediaVideoUrl } from '../utils/helpers';
 import { isVideoMediaUrl, stripFocus } from '../utils/mediaFocus';
-import { clip, perspectiveSeo, relatedPerspectives } from '../utils/perspectiveSeo.mjs';
+import { clip, dumaHubs, hubsForPost, idFromParam, perspectiveSeo, postBreadcrumbJsonLd, relatedPerspectives } from '../utils/perspectiveSeo.mjs';
+import { DumaDirectory, StoreCallout, isPublicPerspective } from '../components/DumaSeoLinks';
+import { PostComments, PostVotes, ShareButtons } from '../components/PostComments';
+import { DumaHubPage } from './DumaHubPage';
 
-// Public Culture posts only — same rules as api/_lib/site.js
-const isPublicPerspective = (i) => /^[a-f0-9]{24}$/i.test(String(i._id || i.id || ''))
-  && !(i.hidden || i.isHidden || i.removed || ['hidden', 'removed', 'rejected'].includes(String(i.status || '').toLowerCase()))
-  && (i.section === 'Cultural' || i.category === 'Culture' || i.type === 'Culture' || i.type === 'Video');
-
-export const PerspectiveDetailPage = ({ authToken }) => {
-  const { id } = useParams();
+export const PerspectiveDetailPage = ({ authToken, userEmail, onAddPoints }) => {
+  const { id: param } = useParams();
+  const id = idFromParam(param);
+  const hubSlug = id ? null : String(param || '').toLowerCase();
   const [item, setItem] = useState(null);
   const [others, setOthers] = useState([]);
   const [status, setStatus] = useState('loading');
@@ -31,31 +32,38 @@ export const PerspectiveDetailPage = ({ authToken }) => {
       .then(r => r.json())
       .then(data => {
         if (cancelled) return;
-        const found = Array.isArray(data) ? data.find(d => String(d._id || d.id) === String(id)) : null;
+        const publicPosts = Array.isArray(data) ? data.filter(isPublicPerspective) : [];
+        const found = id && Array.isArray(data) ? data.find(d => String(d._id || d.id) === String(id)) : null;
         setItem(found || null);
-        setOthers(Array.isArray(data) ? data.filter(isPublicPerspective) : []);
-        setStatus(found ? 'ready' : 'missing');
+        setOthers(publicPosts);
+        setStatus(found || (hubSlug && dumaHubs(publicPosts).some(h => h.slug === hubSlug)) ? 'ready' : 'missing');
       })
       .catch(() => { if (!cancelled) setStatus('error'); });
     return () => { cancelled = true; };
-  }, [id]);
+  }, [id, hubSlug]);
 
   const wrap = { padding: '40px 20px', maxWidth: '760px', margin: '0 auto' };
 
-  if (status === 'loading') return <div style={wrap}><p style={{ color: '#888' }}>Loading perspective…</p></div>;
+  if (status === 'loading') return <div style={wrap}><p style={{ color: '#888' }}>Loading…</p></div>;
+  const hubs = status === 'ready' ? dumaHubs(others) : [];
+  if (status === 'ready' && hubSlug) return <DumaHubPage hub={hubs.find(h => h.slug === hubSlug)} hubs={hubs} />;
   if (status !== 'ready') {
     return (
       <div style={wrap}>
-        <Helmet><title>Perspective not found | The Majorities</title><meta name="robots" content="noindex" /></Helmet>
-        <h1 style={{ fontSize: '24px' }}>{status === 'missing' ? 'This perspective isn’t available' : 'We couldn’t load this perspective'}</h1>
+        <Helmet><title>Page not found | The Majorities</title><meta name="robots" content="noindex" /></Helmet>
+        <h1 style={{ fontSize: '24px' }}>{status === 'missing' ? 'This page isn’t available' : 'We couldn’t load this page'}</h1>
         <p><Link to="/duma">Browse the Duma</Link></p>
       </div>
     );
   }
 
   // Same title / description / headings / JSON-LD as the server render (api/render.js)
-  const seo = perspectiveSeo(item, id);
+  const seo = perspectiveSeo(item, id, others);
+  // Old /duma/<id> links and outdated slugs move to the one keyword URL (the server sends a 301)
+  if (`/duma/${String(param).toLowerCase()}` !== seo.path) return <Navigate to={seo.path} replace />;
   const { title, description, canonical } = seo;
+  const postHubs = hubsForPost(hubs, id);
+  const mainHub = postHubs.find(h => h.kind === 'area') || postHubs.find(h => h.kind === 'city') || null;
   const body = seo.text;
   const media = Array.isArray(item.mediaUrls) && item.mediaUrls.length > 0
     ? item.mediaUrls
@@ -76,8 +84,12 @@ export const PerspectiveDetailPage = ({ authToken }) => {
         <meta name="twitter:title" content={title} />
         <meta name="twitter:description" content={description} />
         <script type="application/ld+json">{seo.jsonLd}</script>
+        <script type="application/ld+json">{postBreadcrumbJsonLd(seo, mainHub)}</script>
       </Helmet>
-      <p style={{ fontSize: '13px', marginTop: 0 }}><Link to="/duma" style={{ color: '#1f4f99' }}>← The Duma</Link></p>
+      <p style={{ fontSize: '13px', marginTop: 0 }}>
+        <Link to="/duma" style={{ color: '#1f4f99' }}>The Duma</Link>
+        {mainHub && <> › <Link to={mainHub.path} style={{ color: '#1f4f99' }}>{mainHub.where || mainHub.name}</Link></>}
+      </p>
       <h1 style={{ fontSize: '28px', lineHeight: 1.3, margin: '14px 0 10px' }}>{seo.heading}</h1>
       {seo.subtitle && (
         <h2 style={{ fontSize: '18px', lineHeight: 1.4, color: '#555', fontWeight: 500, margin: '0 0 10px' }}>{seo.subtitle}</h2>
@@ -110,11 +122,21 @@ export const PerspectiveDetailPage = ({ authToken }) => {
           })}
         </div>
       )}
-      <div style={{ marginTop: '32px' }}>
-        {authToken
-          ? <Link to="/duma" style={{ fontWeight: 600, color: '#1f4f99' }}>Vote and discuss on the Duma →</Link>
-          : <GuestSubmissionPrompt message="Log in or register to vote on perspectives, follow this member, and share your own." />}
-      </div>
+      {postHubs.length > 0 && (
+        <p style={{ margin: '24px 0 0', fontSize: '15px' }}>
+          <strong>More like this:</strong>{' '}
+          {postHubs.map(h => <Link key={h.slug} to={h.path} style={{ marginRight: '12px', color: '#1f4f99' }}>{h.heading}</Link>)}
+        </p>
+      )}
+      {seo.place && <StoreCallout where={mainHub && mainHub.kind === 'area' ? mainHub.name : seo.place.city} />}
+      <ShareButtons item={item} />
+      <PostVotes item={item} authToken={authToken} onAddPoints={onAddPoints} />
+      {!authToken && (
+        <div style={{ marginTop: '24px' }}>
+          <GuestSubmissionPrompt message="Log in or register to vote on reviews, follow this member, and share your own." />
+        </div>
+      )}
+      <PostComments item={item} authToken={authToken} userEmail={userEmail} />
       {related.length > 0 && (
         <section aria-labelledby="more-places" style={{ marginTop: '36px', borderTop: '1px solid #eee', paddingTop: '20px' }}>
           <h2 id="more-places" style={{ fontSize: '20px' }}>More Places to Check Out</h2>
@@ -123,6 +145,7 @@ export const PerspectiveDetailPage = ({ authToken }) => {
           </ul>
         </section>
       )}
+      <DumaDirectory hubs={hubs} />
     </article>
   );
 };

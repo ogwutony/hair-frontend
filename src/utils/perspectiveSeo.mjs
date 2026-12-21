@@ -11,8 +11,9 @@
 const SITE = 'https://community.themajorities.com';
 const ORG_ID = 'https://themajorities.com/#organization';
 const BRAND = 'The Majorities';
-// Review-page titles end with the section name so they read as a local-search result
-const SECTION = 'The Duma';
+// Review-page titles end with the brand: "[Venue] ([Neighborhood], [City]) Review: … | The Majorities"
+const TITLE_SUFFIX = ` | ${BRAND}`;
+const TITLE_MAX = 70;
 
 // Pages with less than this many words of body text (and generic "General Post"
 // entries) are kept out of Google — noindex + left out of the sitemap — until
@@ -113,6 +114,164 @@ export function parseVenueLocation(location) {
   return { venue, streetAddress, city, region, postalCode, country, cityState };
 }
 
+
+// ---- Neighborhoods ------------------------------------------------------------
+// The location field only has a street address, so the neighborhood is worked out
+// from the street name and ZIP code. First match wins, so narrower areas come first.
+// `slug` is also the hub page URL: /duma/<slug>.
+const zipIn = (...zips) => (street, zip) => zips.includes(zip);
+export const NEIGHBORHOODS = [
+  { name: 'Deep Ellum', slug: 'deep-ellum', city: 'Dallas', test: (street, zip) => /good[- ]latimer/.test(street) || zip === '75226' },
+  { name: 'Bishop Arts', slug: 'bishop-arts', city: 'Dallas', test: (street, zip) => zip === '75208' && /\bbishop\b|\bdavis\b|\bseventh\b|\b7th\b/.test(street) },
+  { name: 'Oak Cliff', slug: 'oak-cliff', city: 'Dallas', test: zipIn('75203', '75208', '75211', '75224') },
+  { name: 'Trinity Groves', slug: 'trinity-groves', city: 'Dallas', test: street => /\bsingleton\b|\bgulden\b/.test(street) },
+  { name: 'Knox-Henderson', slug: 'knox-henderson', city: 'Dallas', test: street => /\bhenderson ave|\bknox st/.test(street) },
+  { name: 'Lower Greenville', slug: 'lower-greenville', city: 'Dallas', test: street => /\bgreenville ave/.test(street) && (parseInt(street, 10) || 0) < 3600 },
+  { name: 'Uptown', slug: 'uptown-dallas', city: 'Dallas', test: (street, zip) => ['75201', '75204', '75219'].includes(zip) && /\b(mckinney|maple|thomas|olive|cedar springs|routh|fairmount|carlisle|allen|cole)\b/.test(street) },
+  { name: 'Design District', slug: 'design-district', city: 'Dallas', test: zipIn('75207') },
+  { name: 'Downtown Dallas', slug: 'downtown-dallas', city: 'Dallas', test: zipIn('75201', '75202') },
+  { name: 'Fort Worth Stockyards', slug: 'fort-worth-stockyards', city: 'Fort Worth', test: (street, zip) => zip === '76164' && /\bexchange\b|\bmain st|\bstockyards\b|\brodeo\b/.test(street) },
+  { name: 'East Austin', slug: 'east-austin', city: 'Austin', test: zipIn('78702') },
+  { name: 'Downtown Austin', slug: 'downtown-austin', city: 'Austin', test: zipIn('78701') },
+];
+
+/** The neighborhood entry for a parsed location, or null. */
+export function neighborhoodOf(place) {
+  if (!place || !place.city) return null;
+  const street = String(place.streetAddress || '').toLowerCase();
+  const zip = place.postalCode ? String(place.postalCode).slice(0, 5) : null;
+  return NEIGHBORHOODS.find(n => n.city.toLowerCase() === place.city.toLowerCase() && n.test(street, zip)) || null;
+}
+
+/** "Deep Ellum, Dallas" · "East Austin" (the neighborhood already names the city) · "Addison, TX" */
+export function placeLabel(place) {
+  if (!place) return null;
+  const hood = neighborhoodOf(place);
+  if (hood) return hood.name.toLowerCase().includes(place.city.toLowerCase()) ? hood.name : `${hood.name}, ${place.city}`;
+  return place.cityState || place.city || null;
+}
+
+// Short form for link text and card labels: "Deep Ellum", "East Austin", "Addison"
+export const shortPlace = (place) => {
+  if (!place) return null;
+  const hood = neighborhoodOf(place);
+  return hood ? hood.name : place.city || null;
+};
+
+// ---- URLs -----------------------------------------------------------------------
+export const slugify = (text, max = 80) => {
+  const full = String(text || '')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase().replace(/&/g, ' and ').replace(/['’]/g, '')
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  if (full.length <= max) return full;
+  const cut = full.slice(0, max);
+  // Don't end on half a word
+  return (full[max] === '-' ? cut : cut.replace(/-[^-]*$/, '')).replace(/-+$/, '');
+};
+
+const ID_AT_END = /(?:^|-)([a-f0-9]{24})$/i;
+/** The 24-character post id at the end of a /duma/:slug param, or null (hub pages have none). */
+export const idFromParam = (param) => {
+  const m = ID_AT_END.exec(String(param || ''));
+  return m ? m[1].toLowerCase() : null;
+};
+
+const itemKey = (item) => String((item && (item._id || item.id)) || '');
+
+/**
+ * Keyword URL for a post: /duma/cash-cow-deep-ellum-dallas-review-6b15c3702bba8aa7be349902.
+ * The id stays at the end so the URL still resolves if the venue or text is edited;
+ * any other slug in front of the id redirects here.
+ */
+export function perspectivePath(item, id = itemKey(item)) {
+  const place = parseVenueLocation(item && item.location);
+  let words;
+  if (place && place.venue) {
+    const venue = place.venue.toLowerCase();
+    const parts = [place.venue];
+    const hood = neighborhoodOf(place);
+    if (hood && !venue.includes(hood.name.toLowerCase())) parts.push(hood.name);
+    const lastPart = parts.join(' ').toLowerCase();
+    if (place.city && !lastPart.includes(place.city.toLowerCase())) parts.push(place.city);
+    parts.push('review');
+    words = parts.join(' ');
+  } else {
+    words = /^\s*general post\s*$/i.test(String((item && item.prompt) || '')) ? '' : clip(item && item.prompt, 70);
+  }
+  const slug = slugify(words, 80);
+  return `/duma/${slug ? `${slug}-` : ''}${id}`;
+}
+
+/** Descriptive anchor text for a link to a post (never a generic "Read more"). */
+export function perspectiveLinkText(item) {
+  const place = parseVenueLocation(item && item.location);
+  if (place && place.venue) {
+    const where = shortPlace(place);
+    const venue = clip(place.venue, 60);
+    return `${/^the\s/i.test(venue) ? 'Read' : 'Read the'} ${venue}${where && !venue.toLowerCase().includes(where.toLowerCase()) ? ` ${where}` : ''} review →`;
+  }
+  const prompt = String((item && item.prompt) || '');
+  return prompt && !/^\s*general post\s*$/i.test(prompt) ? `Read the full answer: ${clip(prompt, 60)} →` : 'Read the full post →';
+}
+
+// What a review talks about, for titles and hub descriptions ("Cover, Music & Vibe")
+const FEATURES = [
+  ['Cover', /\bcover( charge)?\b|\bno cover\b|\bentry fee\b/i],
+  ['Dress Code', /\bdress code\b|\bdress(ed)? up\b|\battire\b/i],
+  ['Music', /\bmusic\b|\bdj\b|afrobeat|hip[- ]?hop|reggaeton|\br&b\b|live band|line[- ]danc/i],
+  ['Drinks', /\bcocktails?\b|\bdrinks?\b|margarita|\bbeers?\b|\bwine\b/i],
+  ['Food', /\bfood\b|\bmenu\b|\btacos?\b|\bbrunch\b|\bdish(es)?\b/i],
+];
+export const reviewFeatures = (text) => FEATURES.filter(([, re]) => re.test(String(text || ''))).map(([name]) => name);
+
+const joinAnd = (list, and = '&') => (list.length <= 1 ? list.join('') : `${list.slice(0, -1).join(', ')} ${and} ${list[list.length - 1]}`);
+const firstThatFits = (candidates) => candidates.find(t => t.length <= TITLE_MAX) || candidates[candidates.length - 1];
+
+/**
+ * True for posts that belong in the nightlife / bars / restaurants feed: ones tied to a
+ * place (a venue or a street address). City-only or no-location posts (a razor-bump tip,
+ * a YouTube link) stay on their own pages and on /perspectives, but not in the /duma feed.
+ */
+export const isNightlifePost = (item) => {
+  const place = parseVenueLocation(item && item.location);
+  return Boolean(place && (place.venue || place.streetAddress));
+};
+
+/** Card photo for a post: the first image (or a Cloudinary video's poster frame), resized. */
+export function cardImage(item, width = 720) {
+  const media = Array.isArray(item && item.mediaUrls) && item.mediaUrls.length ? item.mediaUrls : [item && (item.mediaUrl || item.videoUrl)].filter(Boolean);
+  const url = media.find(u => typeof u === 'string' && u);
+  if (!url) return null;
+  const focusMatch = /#focus=(\d{1,3}(?:\.\d+)?),(\d{1,3}(?:\.\d+)?)$/.exec(url);
+  const clean = url.replace(/#focus=.*$/, '');
+  const isVideo = /\.(mp4|mov|webm|m4v|hevc)(\?|$)/i.test(clean) || /\/video\/upload\//.test(clean);
+  const m = /^(https?:\/\/res\.cloudinary\.com\/[^/]+\/(image|video)\/upload\/)(v\d+\/.*)$/.exec(clean);
+  if (isVideo && !m) return null; // no poster frame for videos hosted elsewhere
+  const src = m ? `${m[1]}c_limit,w_${width},q_auto,f_auto/${isVideo ? m[3].replace(/\.[a-z0-9]+$/i, '.jpg') : m[3]}` : clean;
+  return { src, position: focusMatch ? `${focusMatch[1]}% ${focusMatch[2]}%` : '50% 50%', isVideo };
+}
+
+// Same venue = same name in the same city (case and punctuation ignored)
+const venueKey = (place) => `${slugify(place.venue)}|${slugify(place.city || '')}`;
+
+/**
+ * AggregateRating for a venue, from every rated public post about it. Only returned when
+ * at least two people rated it: one rating is a review, not an aggregate.
+ */
+export function venueAggregateRating(posts, item) {
+  const place = parseVenueLocation(item && item.location);
+  if (!place || !place.venue) return null;
+  const key = venueKey(place);
+  const ratings = (posts || []).map((p) => {
+    const pp = parseVenueLocation(p.location);
+    return pp && pp.venue && venueKey(pp) === key ? normalizeRating(p.rating) : null;
+  }).filter(Boolean);
+  if (ratings.length < 2) return null;
+  const avg = Math.round((ratings.reduce((a, b) => a + b, 0) / ratings.length) * 10) / 10;
+  return { '@type': 'AggregateRating', ratingValue: avg, ratingCount: ratings.length, bestRating: 5, worstRating: 1 };
+}
+
 const bodyOf = (item) => item.response || item.reason || item.desc || '';
 export const countWords = (text) => String(text || '').trim().split(/\s+/).filter(Boolean).length;
 
@@ -140,15 +299,16 @@ export function relatedPerspectives(candidates, item, id, limit = 4) {
     if (!p || !p.venue) return;
     rows.push({
       id: cid,
+      href: perspectivePath(c, cid),
       venue: clip(p.venue, 80),
-      cityState: p.cityState || p.city || null,
+      cityState: placeLabel(p),
       sameCity: Boolean(city && p.city && p.city.toLowerCase() === city.toLowerCase()),
       at: validDate(c.createdAt || c.updatedAt) ? validDate(c.createdAt || c.updatedAt).getTime() : 0,
     });
   });
   rows.sort((a, b) => (b.sameCity - a.sameCity) || (b.at - a.at));
-  return rows.slice(0, limit).map(({ id: rid, venue, cityState }) => ({
-    id: rid, venue, cityState, href: `/duma/${rid}`,
+  return rows.slice(0, limit).map(({ id: rid, href, venue, cityState }) => ({
+    id: rid, venue, cityState, href,
     label: `${venue} Review${cityState ? ` — ${cityState}` : ''}`,
   }));
 }
@@ -166,19 +326,157 @@ const validDate = (value) => {
   return Number.isNaN(d.getTime()) || d.getTime() === 0 ? null : d;
 };
 
+
+// ---- Hub pages: /duma/<neighborhood | city | topic> -----------------------------
+// Built from the posts themselves, so a hub only exists once at least
+// HUB_MIN_POSTS venue reviews belong to it.
+export const HUB_MIN_POSTS = 2;
+
+const countMatches = (re, text) => (String(text || '').match(new RegExp(re.source, 'gi')) || []).length;
+// Topic hubs. `match` gets the post, its parsed place and its body text.
+export const TOPICS = [
+  { slug: 'bars-and-lounges', short: 'Cocktail Lounges', name: 'Bars & Cocktail Lounges', match: ({ prompt }) => /bar or cocktail lounge|local bar or lounge/i.test(prompt) },
+  { slug: 'restaurants', short: 'Restaurants & Hidden Gems', name: 'Restaurants & Hidden Gems', match: ({ prompt }) => /restaurant|hidden gem/i.test(prompt) },
+  { slug: 'things-to-do', short: 'Things to Do', name: 'Things to Do & Fun Local Spots', match: ({ prompt }) => /fun local spot|unique activity/i.test(prompt) },
+  { slug: 'date-night', short: 'Date Night Spots', name: 'Date Night Spots', match: ({ prompt }) => /date night/i.test(prompt) },
+  { slug: 'happy-hour', short: 'Happy Hour', name: 'Happy Hour Spots', match: ({ prompt }) => /happy hour/i.test(prompt) },
+  { slug: 'brunch', short: 'Brunch', name: 'Brunch Spots', match: ({ prompt }) => /brunch/i.test(prompt) },
+  { slug: 'dress-up-night-out', short: 'Dress-Up Nights', name: 'Places to Get Dressed Up For', match: ({ prompt }) => /dressed up/i.test(prompt) },
+  {
+    slug: 'country-bars-and-dance-halls', short: 'Country Bars', name: 'Country Bars & Dance Halls',
+    match: ({ venue, text }) => /dance ?hall|saloon|tack room|honky|cowboys/i.test(venue) || countMatches(/line[- ]danc|two[- ]step|country music|honky[- ]tonk/, text) >= 2,
+  },
+  { slug: 'hookah-lounges', short: 'Hookah Lounges', name: 'Hookah Lounges', match: ({ venue, text }) => /hookah|sheesha|shisha/i.test(venue) || countMatches(/hookah|sheesha|shisha/, text) >= 2 },
+  { slug: 'afrobeats', short: 'Afrobeats Nights', name: 'Afrobeats Nights', match: ({ text }) => /afrobeat/i.test(text) },
+  { slug: 'latin-nights', short: 'Latin Nights', name: 'Latin Nights: Reggaeton, Salsa & Bachata', match: ({ text }) => countMatches(/reggaeton|bachata|salsa dancing|cumbia|latin music|latin night/, text) >= 1 },
+];
+
+const cityHubSlug = (city) => slugify(city, 40);
+
+/**
+ * Every hub with enough posts: [{ slug, kind: 'area'|'city'|'topic', name, heading, title,
+ * description, intro, items, indexable }]. `posts` must already be the public perspectives.
+ */
+export function dumaHubs(posts) {
+  const groups = new Map();
+  const add = (slug, make, item) => {
+    if (!groups.has(slug)) groups.set(slug, { slug, ...make(), items: [] });
+    groups.get(slug).items.push(item);
+  };
+  (posts || []).forEach((item) => {
+    const place = parseVenueLocation(item.location);
+    if (!place || !place.venue || !place.city) return;
+    const hood = neighborhoodOf(place);
+    if (hood) add(hood.slug, () => ({ kind: 'area', name: hood.name, short: hood.name, city: hood.city, region: place.region, label: placeLabel(place) }), item);
+    add(cityHubSlug(place.city), () => ({ kind: 'city', name: place.city, short: place.city, city: place.city, region: place.region, label: place.cityState || place.city }), item);
+    const ctx = { prompt: String(item.prompt || ''), venue: place.venue, text: bodyOf(item) };
+    TOPICS.forEach((t) => { if (t.match(ctx)) add(t.slug, () => ({ kind: 'topic', name: t.name, short: t.short }), item); });
+  });
+
+  const hubs = [];
+  groups.forEach((g) => {
+    if (g.items.length < HUB_MIN_POSTS) return;
+    // Newest first
+    g.items.sort((a, b) => ((validDate(b.createdAt) || 0) - (validDate(a.createdAt) || 0)));
+    const venues = g.items.map(i => parseVenueLocation(i.location).venue);
+    const features = [...new Set(g.items.flatMap(i => reviewFeatures(bodyOf(i))))]
+      .map(f => (f === 'Cover' ? 'cover charges' : f === 'Dress Code' ? 'dress codes' : f.toLowerCase()));
+    const featureText = joinAnd([...features.slice(0, 3), 'the vibe'], 'and');
+    const n = g.items.length;
+    let where; let heading; let title;
+    if (g.kind === 'topic') {
+      // Cities the posts are in, most common first: "Dallas, Fort Worth & Austin"
+      const counts = {};
+      g.items.forEach((i) => { const c = parseVenueLocation(i.location).city; counts[c] = (counts[c] || 0) + 1; });
+      const cities = Object.keys(counts).sort((a, b) => counts[b] - counts[a]).slice(0, 3);
+      where = joinAnd(cities);
+      heading = `${g.name} in ${where}`;
+      title = firstThatFits([`${heading}: Reviews${TITLE_SUFFIX}`, `${heading}${TITLE_SUFFIX}`, heading]);
+    } else {
+      where = g.label;
+      const what = g.kind === 'city' && g.city === 'Dallas' ? 'Nightlife, Bars & Restaurants' : 'Bars, Clubs & Restaurants';
+      // "Deep Ellum Bars, Clubs & Restaurants (Dallas)" · "Austin Bars, Clubs & Restaurants"
+      const named = g.kind === 'city' ? g.city : g.name;
+      const inCity = g.kind === 'area' && !g.name.toLowerCase().includes(g.city.toLowerCase()) ? ` (${g.city})` : '';
+      heading = `${named} ${what}${inCity}`;
+      title = firstThatFits([`${heading}: Reviews${TITLE_SUFFIX}`, `${heading}${TITLE_SUFFIX}`, `${named} Bars & Restaurants${inCity}${TITLE_SUFFIX}`, heading]);
+    }
+    const sample = joinAnd(venues.slice(0, 3), 'and').replace(/\.+$/, '');
+    const intro = `${n} community review${n === 1 ? '' : 's'} of ${g.kind === 'topic' ? g.name.split(':')[0] : 'spots'} in ${where}, written by people who actually went — ${featureText}. Including ${sample}.`;
+    hubs.push({
+      ...g, where, heading, title, intro,
+      description: clip(intro, 155),
+      path: `/duma/${g.slug}`,
+      // A hub of nothing but short posts adds little on its own
+      indexable: g.items.some(i => !isThinPerspective(i)),
+    });
+  });
+  const order = { area: 0, city: 1, topic: 2 };
+  return hubs.sort((a, b) => (order[a.kind] - order[b.kind]) || (b.items.length - a.items.length) || a.name.localeCompare(b.name));
+}
+
+/** The hubs a post belongs to, area first ("Deep Ellum", then "Dallas", then topics). */
+export const hubsForPost = (hubs, id) => (hubs || []).filter(h => h.items.some(i => itemKey(i) === String(id)));
+
+/** CollectionPage + ItemList + BreadcrumbList JSON-LD for a hub, safe inside <script>. */
+export function hubJsonLd(hub) {
+  const url = `${SITE}${hub.path}`;
+  return JSON.stringify([
+    {
+      '@context': 'https://schema.org',
+      '@type': 'CollectionPage',
+      name: hub.heading,
+      description: hub.description,
+      url,
+      isPartOf: { '@type': 'WebSite', name: BRAND, url: SITE },
+      publisher: { '@id': ORG_ID },
+      mainEntity: {
+        '@type': 'ItemList',
+        itemListElement: hub.items.slice(0, 30).map((i, idx) => ({
+          '@type': 'ListItem', position: idx + 1, url: `${SITE}${perspectivePath(i)}`, name: parseVenueLocation(i.location).venue,
+        })),
+      },
+    },
+    breadcrumbs([{ name: 'The Duma', path: '/duma' }, { name: hub.where || hub.name, path: hub.path }]),
+  ]).replace(/</g, '\\u003c');
+}
+
+const breadcrumbs = (trail) => ({
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: trail.map((t, idx) => ({ '@type': 'ListItem', position: idx + 1, name: t.name, item: `${SITE}${t.path}` })),
+});
+
+/** BreadcrumbList for a post page: The Duma › [Deep Ellum] › [Venue]. `hub` may be null. */
+export const postBreadcrumbJsonLd = (seo, hub) => JSON.stringify(breadcrumbs([
+  { name: 'The Duma', path: '/duma' },
+  ...(hub ? [{ name: hub.where || hub.name, path: hub.path }] : []),
+  { name: clip(seo.heading, 80), path: seo.path },
+])).replace(/</g, '\\u003c');
+
+// ---- Store link ---------------------------------------------------------------------
+// Small callout from going-out pages to the travel-size bundle on the store.
+export const STORE_CALLOUT = {
+  href: 'https://themajorities.com/products/the-majorities-3-bottle-hair-routine-bundle-individual-bottles',
+  linkText: '3-Bottle Hair Routine Bundle',
+  lead: (where) => `Heading out${where ? ` in ${where}` : ''}? Keep your look fresh with our`,
+  tail: ' — shampoo, conditioner and hair oil in 100 ml travel sizes that fit in a clutch or carry-on.',
+};
+
 /**
  * Everything the /duma/:id page needs for search: <title>, description,
  * heading + subtitle and the JSON-LD block (already serialised and safe to put
  * inside a <script> tag).
  */
-export function perspectiveSeo(item, id) {
+export function perspectiveSeo(item, id, posts = null) {
   const prompt = item.prompt || 'A perspective from The Majorities';
   const text = item.response || item.reason || item.desc || '';
   const place = parseVenueLocation(item.location);
   const venue = place && place.venue ? clip(place.venue, 80) : null;
   const rating = normalizeRating(item.rating);
-  const cityState = venue ? place.cityState : null;
-  const url = `${SITE}/duma/${id}`;
+  const where = venue ? placeLabel(place) : null;
+  const path = perspectivePath(item, id);
+  const url = `${SITE}${path}`;
   const published = validDate(item.createdAt) || validDate(item.updatedAt);
   const modified = validDate(item.updatedAt || item.editedAt) || published;
   const author = { '@type': 'Person', name: publicAuthorName(item) };
@@ -187,13 +485,24 @@ export function perspectiveSeo(item, id) {
     ...(modified ? { dateModified: modified.toISOString() } : {}),
   };
 
-  // "[Venue] Review — [City] | The Duma" (city only: the location field has no neighborhood)
-  const reviewName = venue ? `${venue} Review${place.city ? ` — ${place.city}` : ''}` : null;
+  // "[Venue] ([Neighborhood], [City]) Review: Cover, Music & Vibe | The Majorities", shortened to fit
+  const reviewName = venue ? `${venue}${where ? ` (${where})` : ''} Review` : null;
+  const features = reviewFeatures(text);
   const title = venue
-    ? `${reviewName} | ${SECTION}`
-    : `${clip(prompt, 60)} | ${BRAND}`;
+    ? firstThatFits([
+      // The topic words beat the brand suffix (Google shows the site name on its own anyway)
+      ...(features.length ? [
+        `${reviewName}: ${joinAnd([...features.slice(0, 2), 'Vibe'])}${TITLE_SUFFIX}`,
+        `${reviewName}: ${joinAnd([...features.slice(0, 2), 'Vibe'])}`,
+        `${reviewName}: ${joinAnd([features[0], 'Vibe'])}${TITLE_SUFFIX}`,
+        `${reviewName}: ${joinAnd([features[0], 'Vibe'])}`,
+      ] : []),
+      `${reviewName}${TITLE_SUFFIX}`,
+      reviewName,
+    ])
+    : `${clip(prompt, 60)}${TITLE_SUFFIX}`;
   const description = clip(text, 155)
-    || (venue ? `Read a community review of ${venue}${cityState ? ` in ${cityState}` : ''} on ${BRAND}.` : '');
+    || (venue ? `Read a community review of ${venue}${where ? ` in ${where}` : ''} on ${BRAND}.` : '');
 
   let jsonLd;
   if (venue) {
@@ -213,6 +522,8 @@ export function perspectiveSeo(item, id) {
         '@type': 'LocalBusiness',
         name: venue,
         ...(Object.keys(address).length > 1 ? { address } : {}),
+        // Only when 2+ members rated this venue (see venueAggregateRating)
+        ...(posts && venueAggregateRating(posts, item) ? { aggregateRating: venueAggregateRating(posts, item) } : {}),
       },
       // Only rated posts carry reviewRating; unrated reviews stay valid without it
       ...(rating ? { reviewRating: { '@type': 'Rating', ratingValue: rating, bestRating: 5, worstRating: 1 } } : {}),
@@ -239,8 +550,9 @@ export function perspectiveSeo(item, id) {
   return {
     title,
     description,
-    heading: venue || prompt,
+    heading: reviewName || prompt,
     subtitle: venue ? prompt : null,
+    path,
     place: venue ? place : null,
     rating,
     thin: isThinPerspective(item),

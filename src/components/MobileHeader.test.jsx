@@ -11,7 +11,7 @@ for (const signedIn of [false, true]) {
   test(`member-only navigation follows sign-in state (signed in: ${signedIn})`, () => {
     render(<MemoryRouter><MobileHeader isLoggedIn={signedIn} unreadMessages={0} onLogout={jest.fn()} /></MemoryRouter>);
     const nav = screen.getByRole('navigation', { name: 'Main' });
-    const publicItems = ['Home', 'Hair Care', 'Skin Care', 'Wholesale', 'The Duma', 'Partner'];
+    const publicItems = ['Home', 'Hair Care', 'Skin Care', 'The Duma', 'Partner', 'Wholesale'];
     expect(within(nav).getAllByRole('button').map(button => button.textContent)).toEqual(signedIn ? [...publicItems, 'Recommend', 'Messages'] : publicItems);
     if (!signedIn) expect(screen.getByRole('link', { name: 'Account' })).toHaveAttribute('href', '/login');
   });
@@ -22,7 +22,7 @@ test('Influencer item is unlocked after a creator application', () => {
   const nav = () => screen.getByRole('navigation', { name: 'Main' });
   expect(within(nav()).queryByRole('button', { name: 'Influencer' })).not.toBeInTheDocument();
   rerender(<MemoryRouter><MobileHeader isLoggedIn influencerApplied unreadMessages={0} onLogout={jest.fn()} /></MemoryRouter>);
-  expect(within(nav()).getAllByRole('button').map(b => b.textContent)).toEqual(['Home', 'Hair Care', 'Skin Care', 'Wholesale', 'The Duma', 'Partner', 'Influencer', 'Recommend', 'Messages']);
+  expect(within(nav()).getAllByRole('button').map(b => b.textContent)).toEqual(['Home', 'Hair Care', 'Skin Care', 'The Duma', 'Partner', 'Influencer', 'Wholesale', 'Recommend', 'Messages']);
 });
 
 test('signed-in account icon opens profile and logout actions', () => {

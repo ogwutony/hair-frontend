@@ -132,3 +132,30 @@ test('a single photo needs no thumbnail choice', () => {
   expect(screen.queryByText('✓ Thumbnail')).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /as the thumbnail/ })).not.toBeInTheDocument();
 });
+
+const venueItem = (extra = {}) => ({ _id: 'eeeeeeeeeeeeeeeeeeeeeeee', type: 'Culture', prompt: 'P', response: 'R', location: 'BLVD Social, 3015 Gulden Ln, Dallas, TX 75212', mediaUrls: [], ...extra });
+
+test('a venue review can add "Before you go" facts; only changed facts are sent', async () => {
+  global.fetch = jest.fn(async () => ({ ok: true, status: 200, json: async () => ({}) }));
+  const onSaved = jest.fn();
+  render(<EditDumaPostModal item={venueItem({ practical: { cover: 'No cover' } })} authToken="t" onClose={() => {}} onSaved={onSaved} />);
+  fireEvent.change(screen.getByLabelText('Dress code'), { target: { value: '  Dress to impress  ' } });
+  fireEvent.change(screen.getByLabelText('Visited on'), { target: { value: '2026-12-19' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(onSaved).toHaveBeenCalled());
+  expect(savedBody().practical).toEqual({ cover: 'No cover', dressCode: 'Dress to impress', visitedAt: '2026-12-19' });
+});
+
+test('saving without touching the facts leaves them out of the request', async () => {
+  global.fetch = jest.fn(async () => ({ ok: true, status: 200, json: async () => ({}) }));
+  const onSaved = jest.fn();
+  render(<EditDumaPostModal item={venueItem({ practical: { cover: 'No cover' } })} authToken="t" onClose={() => {}} onSaved={onSaved} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(onSaved).toHaveBeenCalled());
+  expect(savedBody()).not.toHaveProperty('practical');
+});
+
+test('a post without a location has no "Before you go" fields', () => {
+  render(<EditDumaPostModal item={venueItem({ location: '' })} authToken="t" onClose={() => {}} onSaved={() => {}} />);
+  expect(screen.queryByText('Before you go')).not.toBeInTheDocument();
+});

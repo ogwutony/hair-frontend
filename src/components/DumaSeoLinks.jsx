@@ -6,6 +6,39 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { STORE_CALLOUT, cardImage, clip, parseVenueLocation, perspectivePath, shortPlace } from '../utils/perspectiveSeo.mjs';
 
+// "Before you go" box and FAQ on a review page (same markup as api/render.js)
+export function BeforeYouGo({ rows }) {
+  if (!rows || rows.length === 0) return null;
+  return (
+    <section aria-labelledby="before-you-go" style={{ margin: '0 0 24px', padding: '18px 20px', border: '1px solid #e5e5e5', borderRadius: '12px', background: '#fafafa' }}>
+      <h2 id="before-you-go" style={{ fontSize: '18px', margin: '0 0 12px' }}>Before you go</h2>
+      <dl style={{ display: 'grid', gridTemplateColumns: 'minmax(110px, max-content) 1fr', gap: '8px 16px', margin: 0, fontSize: '15px', lineHeight: 1.5 }}>
+        {rows.map(r => (
+          <div key={r.key} style={{ display: 'contents' }}>
+            <dt style={{ fontWeight: 600, color: '#555' }}>{r.label}</dt>
+            <dd style={{ margin: 0, color: '#111' }}>{r.value}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
+
+export function PracticalFaq({ faq }) {
+  if (!faq || faq.length === 0) return null;
+  return (
+    <section aria-labelledby="faq" style={{ margin: '32px 0 0' }}>
+      <h2 id="faq" style={{ fontSize: '20px', margin: '0 0 12px' }}>Questions people ask</h2>
+      {faq.map(f => (
+        <div key={f.q} style={{ margin: '0 0 14px' }}>
+          <h3 style={{ fontSize: '16px', margin: '0 0 4px' }}>{f.q}</h3>
+          <p style={{ margin: 0, fontSize: '15px', lineHeight: 1.6, color: '#333' }}>{f.a}</p>
+        </div>
+      ))}
+    </section>
+  );
+}
+
 // Public Culture posts only — same rules as api/_lib/site.js
 export const isPublicPerspective = (i) => /^[a-f0-9]{24}$/i.test(String(i._id || i.id || ''))
   && !(i.hidden || i.isHidden || i.removed || ['hidden', 'removed', 'rejected'].includes(String(i.status || '').toLowerCase()))

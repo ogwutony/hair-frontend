@@ -242,7 +242,16 @@ export const isNightlifePost = (item) => {
 export function cardImage(item, width = 720) {
   const media = Array.isArray(item && item.mediaUrls) && item.mediaUrls.length ? item.mediaUrls : [item && (item.mediaUrl || item.videoUrl)].filter(Boolean);
   const url = media.find(u => typeof u === 'string' && u);
-  if (!url) return null;
+  return url ? mediaStill(url, width) : null;
+}
+
+/**
+ * A resized still for one photo or video URL: the photo itself at most `width` wide, or a
+ * Cloudinary video's first frame as a .jpg poster. Photos hosted elsewhere come back as they
+ * are; null for a video with no Cloudinary poster.
+ */
+export function mediaStill(url, width = 720) {
+  if (typeof url !== 'string' || !url) return null;
   const focusMatch = /#focus=(\d{1,3}(?:\.\d+)?),(\d{1,3}(?:\.\d+)?)$/.exec(url);
   const clean = url.replace(/#focus=.*$/, '');
   const isVideo = /\.(mp4|mov|webm|m4v|hevc)(\?|$)/i.test(clean) || /\/video\/upload\//.test(clean);

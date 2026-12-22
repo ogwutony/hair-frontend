@@ -67,6 +67,23 @@ const toGa = (items) => ({
   items: items.map((i) => ({ item_id: String(i.id), item_name: i.name, price: i.price, quantity: i.quantity || 1 })),
 });
 
+/**
+ * A click from a Duma page to the store (themajorities.com), as the GA4 event
+ * duma_store_click: link_name says which link ('store_callout', 'header'), duma_where where it
+ * was clicked (a hub or city slug such as 'bishop-arts', or the store path for the header),
+ * link_url where it goes. Sent with the beacon transport so it survives the page change.
+ * In GA4, register duma_where and link_name as event-scoped custom dimensions to report on them.
+ */
+export function trackDumaStoreClick({ link, where = '', url = '' }) {
+  ga('event', 'duma_store_click', {
+    link_name: link,
+    duma_where: where,
+    link_url: url,
+    page_path: typeof window !== 'undefined' ? window.location.pathname : '',
+    transport_type: 'beacon',
+  });
+}
+
 export function trackPageView() {
   fb('track', 'PageView');
   tt('page');

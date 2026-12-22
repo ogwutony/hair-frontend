@@ -106,7 +106,7 @@ ${p.where || p.rating ? `<p style="margin:0 0 6px;font-size:13px;color:#666">${e
 
 function storeCalloutHtml(seoLib, where) {
   const c = seoLib.STORE_CALLOUT;
-  return `<aside style="margin:48px 0 0;padding:18px 22px;border-radius:8px;background:#f5f5f5;font-size:14px;color:#333"><p style="margin:0">${esc(c.lead(where))} <a href="${esc(c.hrefFor(where))}" style="font-weight:600;color:#000">${esc(c.linkText)}</a>${esc(c.tail)}</p></aside>`;
+  return `<aside style="margin:48px 0 0;padding:18px 22px;border-radius:8px;background:#f5f5f5;font-size:14px;color:#333"><p style="margin:0">${esc(c.lead(where))} <a href="${esc(c.href)}" style="font-weight:600;color:#000">${esc(c.linkText)}</a>${esc(c.tail)}</p></aside>`;
 }
 
 async function dumaPage({ perspectivesOnly }) {

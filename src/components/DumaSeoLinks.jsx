@@ -4,7 +4,8 @@
 // small callout to the store. api/render.js prints the same directory in the server HTML.
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { STORE_CALLOUT, cardImage, clip, parseVenueLocation, perspectivePath, shortPlace } from '../utils/perspectiveSeo.mjs';
+import { trackDumaStoreClick } from '../utils/pixels';
+import { STORE_CALLOUT, cardImage, clip, dumaWhereTag, parseVenueLocation, perspectivePath, shortPlace } from '../utils/perspectiveSeo.mjs';
 
 // "Before you go" box and FAQ on a review page (same markup as api/render.js)
 export function BeforeYouGo({ rows }) {
@@ -157,7 +158,13 @@ export const ReviewCard = ({ item, corner, excerpt = 0 }) => {
 export const StoreCallout = ({ where }) => (
   <aside style={{ margin: '48px 0 0', padding: '18px 22px', borderRadius: '8px', background: '#f5f5f5', fontSize: '14px', lineHeight: 1.6, color: '#333' }}>
     {STORE_CALLOUT.lead(where)}{' '}
-    <a href={STORE_CALLOUT.hrefFor(where)} style={{ fontWeight: 600, color: '#000' }}>{STORE_CALLOUT.linkText}</a>
+    <a
+      href={STORE_CALLOUT.href}
+      onClick={() => trackDumaStoreClick({ link: 'store_callout', where: dumaWhereTag(where), url: STORE_CALLOUT.href })}
+      style={{ fontWeight: 600, color: '#000' }}
+    >
+      {STORE_CALLOUT.linkText}
+    </a>
     {STORE_CALLOUT.tail}
   </aside>
 );

@@ -85,3 +85,50 @@ test('an author can add the venue name to an address-only location tag', async (
   await waitFor(() => expect(onSaved).toHaveBeenCalled());
   expect(savedBody().location).toBe("Gigi's Bar & Lounge, 7300 Lone Star Dr C150, Plano, TX 75024, USA");
 });
+
+const pic = (name) => `https://res.cloudinary.com/demo/image/upload/v1/user_media/${name}.jpg`;
+
+test('an author can pick a different thumbnail; it is saved first, even after changing its focus', async () => {
+  global.fetch = jest.fn(async () => ({ ok: true, status: 200, json: async () => ({}) }));
+  const onSaved = jest.fn();
+  const item = { _id: 'bbbbbbbbbbbbbbbbbbbbbbbb', type: 'Culture', prompt: 'P', response: 'R', mediaUrls: [pic('a'), pic('b'), pic('c')] };
+  render(<EditDumaPostModal item={item} authToken="t" onClose={() => {}} onSaved={onSaved} />);
+
+  // The first photo is the thumbnail until the author picks another
+  expect(screen.getAllByText('✓ Thumbnail')).toHaveLength(1);
+  const pickers = screen.getAllByRole('button', { name: 'Use this photo as the thumbnail' });
+  expect(pickers).toHaveLength(2);
+  fireEvent.click(pickers[1]); // photo c
+  // Changing c's focus keeps it as the thumbnail
+  fireEvent.click(screen.getAllByRole('button', { name: 'Set photo focus' })[2]);
+  fireEvent.keyDown(screen.getByRole('slider', { name: 'Photo focus point' }), { key: 'ArrowUp' });
+  fireEvent.click(screen.getByRole('button', { name: 'Save focus' }));
+
+  fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(onSaved).toHaveBeenCalled());
+  expect(savedBody().mediaUrls.map((u) => u.replace(/#.*$/, ''))).toEqual([pic('c'), pic('a'), pic('b')]);
+});
+
+test('a newly added photo can be the thumbnail', async () => {
+  global.URL.createObjectURL = jest.fn(() => 'blob:new-photo');
+  global.URL.revokeObjectURL = jest.fn();
+  global.fetch = jest.fn(async (url) => (url.endsWith('/api/media/upload')
+    ? { ok: true, status: 200, json: async () => ({ secure_url: pic('new') }) }
+    : { ok: true, status: 200, json: async () => ({}) }));
+  const onSaved = jest.fn();
+  const item = { _id: 'cccccccccccccccccccccccc', type: 'Culture', prompt: 'P', response: 'R', mediaUrls: [pic('a')] };
+  const { container } = render(<EditDumaPostModal item={item} authToken="t" onClose={() => {}} onSaved={onSaved} />);
+  fireEvent.change(container.querySelector('input[type=file]'), { target: { files: [new File(['x'], 'new.jpg', { type: 'image/jpeg' })] } });
+  fireEvent.click(screen.getByRole('button', { name: 'Use this photo as the thumbnail' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(onSaved).toHaveBeenCalled());
+  const put = global.fetch.mock.calls.find(([url]) => !url.endsWith('/api/media/upload'));
+  expect(JSON.parse(put[1].body).mediaUrls.map((u) => u.replace(/#.*$/, ''))).toEqual([pic('new'), pic('a')]);
+});
+
+test('a single photo needs no thumbnail choice', () => {
+  const item = { _id: 'dddddddddddddddddddddddd', type: 'Culture', prompt: 'P', response: 'R', mediaUrls: [pic('a')] };
+  render(<EditDumaPostModal item={item} authToken="t" onClose={() => {}} onSaved={() => {}} />);
+  expect(screen.queryByText('✓ Thumbnail')).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /as the thumbnail/ })).not.toBeInTheDocument();
+});

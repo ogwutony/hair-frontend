@@ -25,6 +25,9 @@ const panel = { background: '#fff', borderRadius: '12px', width: '100%', maxWidt
 const input = { width: '100%', padding: '10px', borderRadius: '8px', border: '1px solid #ddd', fontSize: '14px', marginBottom: '10px', boxSizing: 'border-box', fontFamily: 'inherit' };
 const label = { display: 'block', fontSize: '12px', fontWeight: 700, color: '#555', margin: '6px 0', textTransform: 'uppercase' };
 
+// "✓ Thumbnail" / "Set thumbnail" line under a photo or video
+const thumbLabel = { display: 'block', marginTop: '4px', fontSize: '11px', fontWeight: 700, color: '#000', textAlign: 'center', width: '100%', whiteSpace: 'nowrap' };
+
 export function EditDumaPostModal({ item, authToken, onClose, onSaved }) {
   const rec = isRecommendation(item);
   const mediaOnly = isMediaOnly(item);
@@ -40,6 +43,9 @@ export function EditDumaPostModal({ item, authToken, onClose, onSaved }) {
   const [newFiles, setNewFiles] = useState([]); // { file, preview, focus }
   // Photo whose focus is being chosen: { kind: 'existing', url } or { kind: 'new', index }
   const [focusTarget, setFocusTarget] = useState(null);
+  // The photo or video the author picked as the thumbnail ('e:<url without focus>' or 'n:<preview>').
+  // The Duma shows a post's first photo or video as its thumbnail, so it is saved first.
+  const [thumbKey, setThumbKey] = useState(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
@@ -77,6 +83,18 @@ export function EditDumaPostModal({ item, authToken, onClose, onSaved }) {
   if (!item) return null;
 
   const mediaCount = existingMedia.length + newFiles.length;
+  const mediaKeys = [...existingMedia.map((u) => `e:${stripFocus(u)}`), ...newFiles.map((f) => `n:${f.preview}`)];
+  // Until the author picks one, the thumbnail is the first photo or video, as before
+  const coverKey = thumbKey && mediaKeys.includes(thumbKey) ? thumbKey : mediaKeys[0];
+  const canPickThumb = !rec && mediaCount > 1;
+  // Puts the chosen thumbnail first; urls[i] belongs to keys[i]
+  const thumbFirst = (urls, keys) => {
+    const i = keys.indexOf(coverKey);
+    return i > 0 ? [urls[i], ...urls.filter((_, j) => j !== i)] : urls;
+  };
+  const thumbControl = (key, what) => (!canPickThumb ? null : key === coverKey
+    ? <span style={thumbLabel}>✓ Thumbnail</span>
+    : <button type="button" style={{ ...thumbLabel, color: '#1f4f99', textDecoration: 'underline', background: 'none', border: 0, cursor: 'pointer', padding: 0, fontFamily: 'inherit', fontWeight: 600 }} aria-label={`Use this ${what} as the thumbnail`} onClick={() => setThumbKey(key)}>Set thumbnail</button>);
   // Ratings are for reviews of a place, so only posts tagged with a location get the picker.
   // Uses the edited location, so adding a tag here reveals the picker and clearing it hides it.
   const canRate = !rec && !mediaOnly && Boolean(location.trim());
@@ -110,10 +128,10 @@ export function EditDumaPostModal({ item, authToken, onClose, onSaved }) {
       if (!isHttpUrl(webLink)) { setError('Please enter a full product link starting with https://'); return; }
       body = { name: name.trim(), brand: brand.trim(), webLink: webLink.trim(), reason: reason.trim() };
     } else if (mediaOnly) {
-      body = { mediaUrls: existingMedia };
+      body = { mediaUrls: thumbFirst(existingMedia, mediaKeys) };
     } else {
       if (!response.trim()) { setError('Please write something for your post.'); return; }
-      body = { prompt: prompt.trim(), response: response.trim(), location: location.trim(), mediaUrls: existingMedia };
+      body = { prompt: prompt.trim(), response: response.trim(), location: location.trim(), mediaUrls: thumbFirst(existingMedia, mediaKeys) };
       if (canRate) body.rating = rating;
     }
 
@@ -128,7 +146,7 @@ export function EditDumaPostModal({ item, authToken, onClose, onSaved }) {
           setSaving(false);
           return;
         }
-        body.mediaUrls = [...existingMedia, ...uploaded];
+        body.mediaUrls = thumbFirst([...existingMedia, ...uploaded], mediaKeys);
       }
       const id = item._id || item.id;
       const res = await fetch(`${BACKEND_URL}/api/duma/${id}`, {
@@ -149,7 +167,7 @@ export function EditDumaPostModal({ item, authToken, onClose, onSaved }) {
     <div style={overlay} onClick={() => !saving && onClose()} role="presentation">
       <form style={panel} onClick={(e) => e.stopPropagation()} onSubmit={save} role="dialog" aria-modal="true" aria-labelledby="edit-duma-title">
         <h3 id="edit-duma-title" style={{ marginTop: 0 }}>{mediaOnly ? 'Edit photos' : 'Edit post'}</h3>
-        {!rec && <p style={{ margin: '-6px 0 12px', fontSize: '12px', color: '#666' }}>Use <strong>Focus</strong> on a photo to choose the part that stays in view when it's cropped.</p>}
+        {!rec && <p style={{ margin: '-6px 0 12px', fontSize: '12px', color: '#666' }}>Use <strong>Focus</strong> on a photo to choose the part that stays in view when it's cropped{canPickThumb ? <>, and <strong>Set thumbnail</strong> to choose the one shown for your post in the Duma</> : ''}.</p>}
         {error && <div role="alert" style={{ background: '#fdecea', color: '#b00020', padding: '10px', borderRadius: '8px', marginBottom: '10px', fontSize: '13px' }}>{error}</div>}
 
         {rec ? (
@@ -180,7 +198,8 @@ export function EditDumaPostModal({ item, authToken, onClose, onSaved }) {
             <span style={label}>Photos & videos ({mediaCount}/{MAX_MEDIA})</span>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '12px' }}>
               {existingMedia.map((url) => (
-                <div key={url} style={{ position: 'relative', width: '84px', height: '84px' }}>
+                <div key={url} style={{ width: '84px' }}>
+                <div style={{ position: 'relative', width: '84px', height: '84px' }}>
                   {isVideoUrl(url)
                     ? <video src={stripFocus(url)} style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '8px', background: '#000' }} muted preload="metadata" />
                     : <img src={stripFocus(url)} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: focusPosition(url), borderRadius: '8px' }} />}
@@ -190,9 +209,12 @@ export function EditDumaPostModal({ item, authToken, onClose, onSaved }) {
                   <button type="button" aria-label="Remove attachment" onClick={() => setExistingMedia((prev) => prev.filter((u) => u !== url))}
                     style={{ position: 'absolute', top: '-6px', right: '-6px', width: '22px', height: '22px', borderRadius: '50%', border: 0, background: '#e74c3c', color: '#fff', cursor: 'pointer', fontWeight: 700 }}>×</button>
                 </div>
+                {thumbControl(`e:${stripFocus(url)}`, isVideoUrl(url) ? 'video' : 'photo')}
+                </div>
               ))}
               {newFiles.map((f, i) => (
-                <div key={f.preview} style={{ position: 'relative', width: '84px', height: '84px' }}>
+                <div key={f.preview} style={{ width: '84px' }}>
+                <div style={{ position: 'relative', width: '84px', height: '84px' }}>
                   {f.file.type.startsWith('video/')
                     ? <video src={f.preview} style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '8px', background: '#000' }} muted />
                     : <img src={f.preview} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: focusPosition(f.focus), borderRadius: '8px' }} />}
@@ -201,6 +223,8 @@ export function EditDumaPostModal({ item, authToken, onClose, onSaved }) {
                   )}
                   <button type="button" aria-label="Remove new attachment" onClick={() => setNewFiles((prev) => prev.filter((_, j) => j !== i))}
                     style={{ position: 'absolute', top: '-6px', right: '-6px', width: '22px', height: '22px', borderRadius: '50%', border: 0, background: '#e74c3c', color: '#fff', cursor: 'pointer', fontWeight: 700 }}>×</button>
+                </div>
+                {thumbControl(`n:${f.preview}`, f.file.type.startsWith('video/') ? 'video' : 'photo')}
                 </div>
               ))}
               {mediaCount < MAX_MEDIA && (

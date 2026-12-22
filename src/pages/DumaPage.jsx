@@ -645,8 +645,8 @@ return (
 <div className="duma-page" style={{ padding: isMobile ? '24px 16px' : '48px 40px', maxWidth: '1180px', margin: '0 auto', flex: '1 1 auto', minWidth: 0, boxSizing: 'border-box', background: '#fff' }}>
 <style>{DUMA_PAGE_CSS}</style>
 <Helmet>
-<title>The Duma | Dallas Nightlife, Bar &amp; Restaurant Reviews</title>
-<meta name="description" content="Nightlife, bar, and restaurant reviews across Dallas, Austin, Fort Worth, and Addison — cover charges, dress codes, music, and honest local vibes." />
+<title>The Duma | Dallas Nightlife, Bars, Restaurants &amp; Activities</title>
+<meta name="description" content="Nightlife, bar, restaurant, and activity reviews across Dallas, Austin, Fort Worth, and Addison — cover charges, dress codes, music, and local vibes." />
 <link rel="canonical" href="https://community.themajorities.com/duma" />
 </Helmet>
 {socialFeedUrl && (

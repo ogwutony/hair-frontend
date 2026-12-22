@@ -25,6 +25,27 @@ const panel = { background: '#fff', borderRadius: '12px', width: '100%', maxWidt
 const input = { width: '100%', padding: '10px', borderRadius: '8px', border: '1px solid #ddd', fontSize: '14px', marginBottom: '10px', boxSizing: 'border-box', fontFamily: 'inherit' };
 const label = { display: 'block', fontSize: '12px', fontWeight: 700, color: '#555', margin: '6px 0', textTransform: 'uppercase' };
 
+// "Before you go" facts on a venue review (saved as practical; the backend checks them).
+// Placeholders show the kind of answer that helps a reader; leave a field blank when unsure.
+const PRACTICAL_INPUTS = [
+  ['bestNight', 'Best night', 'Wednesdays after midnight'],
+  ['cover', 'Cover', '$20 at the door, free before 10 PM'],
+  ['dressCode', 'Dress code', 'No strict dress code — business casual'],
+  ['age', 'Age', '21+'],
+  ['parking', 'Parking', 'Valet $15, or take a rideshare'],
+  ['reservations', 'Reservations & line', 'Not needed; the line moves fast'],
+  ['music', 'Music', 'Afrobeats and amapiano'],
+  ['food', 'Food', 'Full kitchen until 1 AM'],
+  ['goodFor', 'Good for', 'Groups, dates'],
+];
+const PRACTICAL_MAX = { age: 40, parking: 160, reservations: 160, food: 160 };
+const cleanPractical = (p) => {
+  const out = {};
+  Object.entries(p || {}).forEach(([k, v]) => { const t = typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : ''; if (t) out[k] = t; });
+  return out;
+};
+const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+
 // "✓ Thumbnail" / "Set thumbnail" line under a photo or video
 const thumbLabel = { display: 'block', marginTop: '4px', fontSize: '11px', fontWeight: 700, color: '#000', textAlign: 'center', width: '100%', whiteSpace: 'nowrap' };
 
@@ -38,6 +59,7 @@ export function EditDumaPostModal({ item, authToken, onClose, onSaved }) {
   const [webLink, setWebLink] = useState('');
   const [reason, setReason] = useState('');
   const [rating, setRating] = useState(null);
+  const [practical, setPractical] = useState({});
   const [location, setLocation] = useState('');
   const [existingMedia, setExistingMedia] = useState([]);
   const [newFiles, setNewFiles] = useState([]); // { file, preview, focus }
@@ -58,6 +80,7 @@ export function EditDumaPostModal({ item, authToken, onClose, onSaved }) {
     setWebLink(item.webLink || '');
     setReason(item.reason || '');
     setRating(normalizeRating(item.rating));
+    setPractical(item.practical && typeof item.practical === 'object' ? { ...item.practical } : {});
     setLocation(item.location || '');
     setExistingMedia(Array.isArray(item.mediaUrls) ? item.mediaUrls.filter(isHttpUrl) : []);
     setNewFiles([]);
@@ -133,6 +156,10 @@ export function EditDumaPostModal({ item, authToken, onClose, onSaved }) {
       if (!response.trim()) { setError('Please write something for your post.'); return; }
       body = { prompt: prompt.trim(), response: response.trim(), location: location.trim(), mediaUrls: thumbFirst(existingMedia, mediaKeys) };
       if (canRate) body.rating = rating;
+      // Only sent when changed, so saving an untouched post never rewrites the facts
+      const before = cleanPractical(item.practical);
+      const after = cleanPractical(practical);
+      if (canRate && JSON.stringify(before) !== JSON.stringify(after)) body.practical = Object.keys(after).length ? after : null;
     }
 
     setSaving(true);
@@ -192,6 +219,22 @@ export function EditDumaPostModal({ item, authToken, onClose, onSaved }) {
                 <label style={label} htmlFor="edit-response">Your post</label>
                 <textarea id="edit-response" style={{ ...input, minHeight: '140px' }} value={response} onChange={(e) => setResponse(e.target.value)} />
                 {canRate && <StarRatingPicker id="edit-rating" label="Rate this place (optional)" value={rating} onChange={setRating} />}
+                {canRate && item.type === 'Culture' && (
+                  <details open={Object.keys(cleanPractical(item.practical)).length > 0} style={{ margin: '4px 0 14px', border: '1px solid #e5e5e5', borderRadius: '10px', padding: '10px 12px' }}>
+                    <summary style={{ cursor: 'pointer', fontWeight: 700, fontSize: '14px' }}>Before you go <span style={{ fontWeight: 400, color: '#666' }}>— cover, dress code, parking… (optional)</span></summary>
+                    <p style={{ margin: '8px 0 10px', fontSize: '12px', color: '#666' }}>Shown as a box at the top of your review and used in Google's snippet. Only fill in what you saw on your visit; leave the rest blank.</p>
+                    <label style={label} htmlFor="edit-practical-visitedAt">Visited on</label>
+                    <input id="edit-practical-visitedAt" type="date" max={todayIso()} style={input} value={practical.visitedAt || ''}
+                      onChange={(e) => setPractical((p) => ({ ...p, visitedAt: e.target.value }))} />
+                    {PRACTICAL_INPUTS.map(([key, text, placeholder]) => (
+                      <React.Fragment key={key}>
+                        <label style={label} htmlFor={`edit-practical-${key}`}>{text}</label>
+                        <input id={`edit-practical-${key}`} style={input} placeholder={placeholder} maxLength={PRACTICAL_MAX[key] || 120} value={practical[key] || ''}
+                          onChange={(e) => setPractical((p) => ({ ...p, [key]: e.target.value }))} />
+                      </React.Fragment>
+                    ))}
+                  </details>
+                )}
               </>
             )}
 

@@ -13,7 +13,7 @@ import { BACKEND_URL } from '../utils/constants';
 import { getRankTitle, normalizeMediaVideoUrl } from '../utils/helpers';
 import { isVideoMediaUrl, stripFocus } from '../utils/mediaFocus';
 import { clip, dumaHubs, hubsForPost, idFromParam, perspectiveSeo, postBreadcrumbJsonLd, relatedPerspectives } from '../utils/perspectiveSeo.mjs';
-import { DumaDirectory, StoreCallout, isPublicPerspective } from '../components/DumaSeoLinks';
+import { BeforeYouGo, DumaDirectory, PracticalFaq, StoreCallout, isPublicPerspective } from '../components/DumaSeoLinks';
 import { PostComments, PostVotes, ShareButtons } from '../components/PostComments';
 import { DumaHubPage } from './DumaHubPage';
 
@@ -92,7 +92,7 @@ export const PerspectiveDetailPage = ({ authToken, userEmail, onAddPoints }) => 
       </p>
       <h1 style={{ fontSize: '28px', lineHeight: 1.3, margin: '14px 0 10px' }}>{seo.heading}</h1>
       {seo.subtitle && (
-        <h2 style={{ fontSize: '18px', lineHeight: 1.4, color: '#555', fontWeight: 500, margin: '0 0 10px' }}>{seo.subtitle}</h2>
+        <p style={{ fontSize: '16px', lineHeight: 1.4, color: '#555', margin: '0 0 10px' }}>{seo.subtitle}</p>
       )}
       {seo.rating && <StarRatingDisplay rating={seo.rating} size={18} style={{ margin: '0 0 12px' }} />}
       {posted && !Number.isNaN(posted.getTime()) && (
@@ -111,6 +111,7 @@ export const PerspectiveDetailPage = ({ authToken, userEmail, onAddPoints }) => 
           socialLinks={item.submitterSocialLinks || null}
         />
       )}
+      <BeforeYouGo rows={seo.practical} />
       <div style={{ fontSize: '17px', lineHeight: 1.75, color: '#222', whiteSpace: 'pre-wrap' }}>{body}</div>
       {media.length > 0 && (
         <div style={{ display: 'grid', gap: '10px', margin: '24px 0' }}>
@@ -122,6 +123,7 @@ export const PerspectiveDetailPage = ({ authToken, userEmail, onAddPoints }) => 
           })}
         </div>
       )}
+      <PracticalFaq faq={seo.faq} />
       {postHubs.length > 0 && (
         <p style={{ margin: '24px 0 0', fontSize: '15px' }}>
           <strong>More like this:</strong>{' '}

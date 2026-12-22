@@ -1,7 +1,7 @@
 import {
   dumaHubs, hubsForPost, idFromParam, neighborhoodOf, normalizeRating, parseVenueLocation, perspectiveLinkText,
   perspectivePath, perspectiveSeo, placeLabel, practicalFacts, relatedPerspectives, reviewDescription, slugify,
-  STORE_CALLOUT, verdictSentence, withDumaUtm,
+  STORE_CALLOUT, isThinPerspective, practicalFaq, practicalRows, verdictSentence, withDumaUtm,
 } from './perspectiveSeo.mjs';
 
 describe('parseVenueLocation', () => {
@@ -287,5 +287,43 @@ describe('Duma → store links', () => {
     expect(Object.fromEntries(u.searchParams)).toEqual({ utm_source: 'duma', utm_medium: 'referral', utm_campaign: 'header' });
     expect(new URL(STORE_CALLOUT.hrefFor('Bishop Arts')).searchParams.get('utm_content')).toBe('bishop-arts');
     expect(STORE_CALLOUT.hrefFor('Dallas')).toMatch(/^https:\/\/themajorities\.com\/products\/the-majorities-3-bottle-hair-routine-bundle/);
+  });
+});
+
+describe('"Before you go" facts', () => {
+  const item = {
+    _id: 'b'.repeat(24), prompt: 'P', response: 'It is best for a mature crowd that still wants to dance late and keep the night going.',
+    location: 'XSheesha Palace Hookah Lounge, 3712 Belt Line Rd, Addison, TX 75001',
+    practical: { visitedAt: '2026-12-19', cover: '$20 at the door', age: '21+', parking: 'Free lot', junk: 'x' },
+  };
+
+  test('rows in display order, with the visit date formatted and unknown keys ignored', () => {
+    expect(practicalRows(item)).toEqual([
+      { key: 'visitedAt', label: 'Visited', value: 'Dec 19, 2026' },
+      { key: 'cover', label: 'Cover', value: '$20 at the door' },
+      { key: 'age', label: 'Age', value: '21+' },
+      { key: 'parking', label: 'Parking', value: 'Free lot' },
+    ]);
+    expect(practicalRows({})).toEqual([]);
+  });
+
+  test('FAQ only asks what the facts answer', () => {
+    expect(practicalFaq(item, 'XSheesha').map(f => f.q)).toEqual([
+      'Is there a cover charge at XSheesha?', 'How old do you have to be to get into XSheesha?', 'Where do you park for XSheesha?',
+    ]);
+  });
+
+  test('the search snippet uses the facts the author entered', () => {
+    const seo = perspectiveSeo(item, item._id);
+    expect(seo.description).toBe('It is best for a mature crowd that still wants to dance late and keep the night going. Cover: $20 at the door · 21+.');
+    expect(seo.practical).toHaveLength(4);
+    expect(seo.faq).toHaveLength(3);
+  });
+
+  test('facts count toward the words a review needs to be indexed', () => {
+    const words = (n) => Array.from({ length: n }, () => 'word').join(' ');
+    const base = { _id: 'c'.repeat(24), prompt: 'P', location: item.location, response: words(140) };
+    expect(isThinPerspective(base)).toBe(true);
+    expect(isThinPerspective({ ...base, practical: { cover: 'Twenty dollars at the door after ten', parking: 'Free lot behind the building' } })).toBe(false);
   });
 });

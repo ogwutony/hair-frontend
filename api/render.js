@@ -175,12 +175,19 @@ async function perspectivePage(id, requestedPath) {
     : '';
   const created = item.createdAt ? new Date(item.createdAt) : itemDate(item);
   const hasDate = created && !Number.isNaN(created.getTime());
-  const subtitle = seo.subtitle ? `<h2 style="font-size:18px;line-height:1.4;color:#555;font-weight:500;margin:0 0 10px">${esc(seo.subtitle)}</h2>` : '';
+  // The community prompt is context, not a heading; the page's H2s are "Before you go" and the FAQ
+  const subtitle = seo.subtitle ? `<p style="font-size:16px;line-height:1.4;color:#555;margin:0 0 10px">${esc(seo.subtitle)}</p>` : '';
+  const beforeYouGo = seo.practical.length
+    ? `<section aria-labelledby="before-you-go" style="margin:0 0 24px;padding:18px 20px;border:1px solid #e5e5e5;border-radius:12px;background:#fafafa"><h2 id="before-you-go" style="font-size:18px;margin:0 0 12px">Before you go</h2><dl style="display:grid;grid-template-columns:minmax(110px,max-content) 1fr;gap:8px 16px;margin:0;font-size:15px;line-height:1.5">${seo.practical.map(r => `<div style="display:contents"><dt style="font-weight:600;color:#555">${esc(r.label)}</dt><dd style="margin:0;color:#111">${esc(r.value)}</dd></div>`).join('')}</dl></section>`
+    : '';
+  const faqHtml = seo.faq.length
+    ? `<section aria-labelledby="faq" style="margin:32px 0 0"><h2 id="faq" style="font-size:20px;margin:0 0 12px">Questions people ask</h2>${seo.faq.map(f => `<div style="margin:0 0 14px"><h3 style="font-size:16px;margin:0 0 4px">${esc(f.q)}</h3><p style="margin:0;font-size:15px;line-height:1.6;color:#333">${esc(f.a)}</p></div>`).join('')}</section>`
+    : '';
   const crumbs = `<p style="font-size:13px"><a href="/duma">The Duma</a>${mainHub ? ` › <a href="${esc(mainHub.path)}">${esc(mainHub.where || mainHub.name)}</a>` : ''}</p>`;
   const body = `${crumbs}
 <article><h1 style="font-size:28px;line-height:1.3">${esc(seo.heading)}</h1>${subtitle}${seo.rating ? `<p style="margin:0 0 12px">${starsHtml(seo.rating, 18)}</p>` : ''}
 <p style="color:#888;font-size:13px">By ${esc(authorName(item))}${hasDate ? ` · <time datetime="${created.toISOString()}">${created.toISOString().slice(0, 10)}</time>` : ''}${item.location ? ` · ${esc(item.location)}` : ''}</p>
-<div style="font-size:17px;line-height:1.75;white-space:pre-wrap">${esc(seo.text)}</div></article>
+${beforeYouGo}<div style="font-size:17px;line-height:1.75;white-space:pre-wrap">${esc(seo.text)}</div>${faqHtml}</article>
 ${hubLinks}${seo.place ? storeCalloutHtml(seoLib, mainHub && mainHub.kind === 'area' ? mainHub.name : seo.place.city) : ''}
 <p><a href="/signup">Join The Majorities</a> to vote on reviews and share your own.</p>${relatedHtml}${directoryHtml(dumaHubs(publicPerspectives(items)))}`;
   return {

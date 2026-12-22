@@ -273,6 +273,8 @@ export function venueAggregateRating(posts, item) {
 }
 
 const bodyOf = (item) => item.response || item.reason || item.desc || '';
+// The review text plus its "Before you go" facts, for the word count that decides indexing
+const indexableTextOf = (item) => [bodyOf(item), ...practicalRows(item).map(r => `${r.label} ${r.value}`)].join(' ');
 export const countWords = (text) => String(text || '').trim().split(/\s+/).filter(Boolean).length;
 
 /** True for pages that should not be indexed yet: "General Post" entries or fewer than MIN_INDEX_WORDS words. */
@@ -281,7 +283,7 @@ export const isThinPerspective = (item) => {
   // (a venue review whose prompt happens to be "General Post" is titled by its venue).
   const place = parseVenueLocation(item.location);
   const genericTitle = /^\s*general post\s*$/i.test(String(item.prompt || '')) && !(place && place.venue);
-  return genericTitle || countWords(bodyOf(item)) < MIN_INDEX_WORDS;
+  return genericTitle || countWords(indexableTextOf(item)) < MIN_INDEX_WORDS;
 };
 
 /**
@@ -480,6 +482,68 @@ export const STORE_CALLOUT = {
   tail: ' — shampoo, conditioner and hair oil in 100 ml travel sizes that fit in a clutch or carry-on.',
 };
 
+// ---- "Before you go" ------------------------------------------------------------------
+// Practical facts the author adds in Edit post (stored as item.practical; see the backend's
+// lib/practical.js). Shown as a box on the review page, an FAQ, and in the search snippet.
+export const PRACTICAL_FIELDS = [
+  ['visitedAt', 'Visited'],
+  ['bestNight', 'Best night'],
+  ['cover', 'Cover'],
+  ['dressCode', 'Dress code'],
+  ['age', 'Age'],
+  ['parking', 'Parking'],
+  ['reservations', 'Reservations & line'],
+  ['music', 'Music'],
+  ['food', 'Food'],
+  ['goodFor', 'Good for'],
+];
+
+/** "2026-12-19" → "Dec 19, 2026" (UTC, so it never shifts a day); '' when not a date. */
+export function formatVisitDate(value) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value || ''));
+  if (!m) return '';
+  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+}
+
+/** The filled-in facts, in display order: [{ key, label, value }]. */
+export function practicalRows(item) {
+  const p = item && item.practical && typeof item.practical === 'object' ? item.practical : {};
+  return PRACTICAL_FIELDS
+    .map(([key, label]) => {
+      const raw = typeof p[key] === 'string' ? p[key].replace(/\s+/g, ' ').trim() : '';
+      const value = key === 'visitedAt' ? formatVisitDate(raw) : raw;
+      return value ? { key, label, value } : null;
+    })
+    .filter(Boolean);
+}
+
+/** Plain-text questions the facts answer ("Is there a cover at X?"). Only for facts that are filled in. */
+export function practicalFaq(item, venue) {
+  const name = venue || 'this spot';
+  const f = Object.fromEntries(practicalRows(item).map(r => [r.key, r.value]));
+  return [
+    f.cover && { q: `Is there a cover charge at ${name}?`, a: f.cover },
+    f.dressCode && { q: `What's the dress code at ${name}?`, a: f.dressCode },
+    f.bestNight && { q: `What's the best night to go to ${name}?`, a: f.bestNight },
+    f.age && { q: `How old do you have to be to get into ${name}?`, a: f.age },
+    f.parking && { q: `Where do you park for ${name}?`, a: f.parking },
+    f.reservations && { q: `Do you need a reservation at ${name}?`, a: f.reservations },
+  ].filter(Boolean);
+}
+
+// Snippet facts from the author's fields ("Cover: $20 at the door"), kept short
+function practicalSnippetFacts(item) {
+  const f = Object.fromEntries(practicalRows(item).map(r => [r.key, r.value]));
+  const short = (v) => clip(v, 40);
+  return [
+    f.cover && `Cover: ${short(f.cover)}`,
+    f.age && short(f.age),
+    f.dressCode && `Dress code: ${short(f.dressCode)}`,
+    f.bestNight && `Best night: ${short(f.bestNight)}`,
+  ].filter(Boolean);
+}
+
 // Practical facts a searcher wants in the snippet, pulled only from what the review says
 // ("$20 cover", "18+", "BYOB"). Nothing is guessed: a fact the text doesn't state is left out.
 const PRACTICAL_FACTS = [
@@ -530,11 +594,12 @@ export function verdictSentence(text) {
  * ("…the perfect late-night destination. $20 cover, BYOB."), at most 155 characters.
  * The facts always fit; the sentence is shortened to make room.
  */
-export function reviewDescription(text, max = 155) {
+export function reviewDescription(text, max = 155, item = null) {
   const verdict = verdictSentence(text);
-  const facts = practicalFacts(text);
+  const fromFields = item ? practicalSnippetFacts(item) : [];
+  const facts = fromFields.length ? fromFields : practicalFacts(text);
   if (!facts.length) return clip(verdict || text, max);
-  const tail = `${facts.join(', ').replace(/^./, c => c.toUpperCase())}.`;
+  const tail = `${facts.join(fromFields.length ? ' · ' : ', ').replace(/^./, c => c.toUpperCase())}.`.replace(/\.\.$/, '.');
   if (!verdict) return clip(tail, max);
   return `${clip(verdict, max - tail.length - 1)} ${tail}`;
 }
@@ -577,7 +642,7 @@ export function perspectiveSeo(item, id, posts = null) {
       reviewName,
     ])
     : `${clip(prompt, 60)}${TITLE_SUFFIX}`;
-  const description = (venue ? reviewDescription(text) : clip(text, 155))
+  const description = (venue ? reviewDescription(text, 155, item) : clip(text, 155))
     || (venue ? `Read a community review of ${venue}${where ? ` in ${where}` : ''} on ${BRAND}.` : '');
 
   let jsonLd;
@@ -632,6 +697,8 @@ export function perspectiveSeo(item, id, posts = null) {
     place: venue ? place : null,
     rating,
     thin: isThinPerspective(item),
+    practical: venue ? practicalRows(item) : [],
+    faq: venue ? practicalFaq(item, venue) : [],
     canonical: url,
     text,
     jsonLd: JSON.stringify(jsonLd).replace(/</g, '\\u003c'),

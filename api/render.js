@@ -77,8 +77,7 @@ async function dumaPage({ perspectivesOnly }) {
   const itemList = listed.length ? { '@context': 'https://schema.org', '@type': 'ItemList', name: perspectivesOnly ? 'Perspectives' : 'Dallas Nightlife, Bar & Restaurant Reviews', itemListElement: listed.slice(0, 30).map((p, i) => ({ '@type': 'ListItem', position: i + 1, url: `${SITE}${perspectivePath(p)}`, name: clip(p.prompt || 'A perspective from The Majorities', 100) })) } : null;
   let body = `<section style="margin:0 0 56px">
 <div><p style="margin:0 0 14px;font-size:12px;text-transform:uppercase;letter-spacing:.2em;color:#333">${perspectivesOnly ? 'Perspectives' : 'The Duma'}</p>
-<h1 style="margin:0 0 14px;font-size:44px;line-height:1.08;font-weight:700;letter-spacing:-.02em;color:#000">${perspectivesOnly ? 'Perspectives from the community.' : 'Nightlife, bar, and restaurant reviews.'}</h1>
-<p style="margin:0 0 28px;font-size:16px;color:#555">Honest takes from people who went — cover, dress code, music and the vibe.</p>
+<h1 style="margin:0 0 28px;font-size:44px;line-height:1.08;font-weight:700;letter-spacing:-.02em;color:#000">${perspectivesOnly ? 'Perspectives from the community.' : 'Nightlife, Bar, Restaurant, and Activities'}</h1>
 <a href="/login" style="display:inline-block;background:#000;color:#fff;border-radius:999px;padding:14px 28px;font-weight:600;text-decoration:none">Write a review</a></div>
 </section>`;
   body += perspectives.length

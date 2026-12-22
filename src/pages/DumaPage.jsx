@@ -78,8 +78,7 @@ const DUMA_PAGE_CSS = `
 .duma-page { color:#000; }
 .duma-hero { margin:0 0 56px; }
 .duma-eyebrow { margin:0 0 14px; font-size:12px; text-transform:uppercase; letter-spacing:.2em; color:#333; }
-.duma-hero h1 { margin:0 0 14px; font-size:44px; line-height:1.08; font-weight:700; letter-spacing:-.02em; color:#000; }
-.duma-sub { margin:0 0 28px; font-size:16px; line-height:1.5; color:#555; max-width:440px; }
+.duma-hero h1 { margin:0 0 28px; font-size:44px; line-height:1.08; font-weight:700; letter-spacing:-.02em; color:#000; }
 .duma-pill { display:inline-block; background:#000; color:#fff; border-radius:999px; padding:14px 28px; font-size:14px; font-weight:600; text-decoration:none; }
 .duma-pill:hover { opacity:.85; }
 .duma-tabs { display:flex; gap:24px; border-bottom:1px solid #eee; margin:0 0 28px; }
@@ -673,8 +672,7 @@ setSocialFeedUnavailable(false);
 <section className="duma-hero" aria-labelledby="duma-title">
 <div className="duma-hero-text">
 <p className="duma-eyebrow">The Duma</p>
-<h1 id="duma-title">Nightlife, bar, and restaurant reviews.</h1>
-<p className="duma-sub">Honest takes from people who went — cover, dress code, music and the vibe.</p>
+<h1 id="duma-title">Nightlife, Bar, Restaurant, and Activities</h1>
 <Link to={authToken ? '/culture' : '/login'} className="duma-pill">Write a review</Link>
 </div>
 </section>

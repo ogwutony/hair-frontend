@@ -244,3 +244,10 @@ test('signed-out visitors see no Economics, Affiliates, Review Request or Affili
   expect(tab('Review Request')).toBeInTheDocument();
   expect(tab('Affiliate posts')).toBeInTheDocument();
 });
+
+test('the Duma heading reads "Nightlife, Bar, Restaurant, and Activities" with no subtitle under it', () => {
+  global.fetch = jest.fn(() => new Promise(() => {}));
+  show('culture', { authToken: null });
+  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Nightlife, Bar, Restaurant, and Activities');
+  expect(screen.queryByText(/Honest takes from people who went/)).not.toBeInTheDocument();
+});

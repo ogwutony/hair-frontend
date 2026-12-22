@@ -22,19 +22,30 @@ const Icon = {
 const LOGO_SRC = 'https://themajorities.com/cdn/shop/files/the-majorities-logo-black.png?height=44&v=1796166757';
 export { Icon };
 
-// Messages that rotate in the black promo bar at the top of every page.
-const PROMO_MESSAGES = ['Premium hair & skin care in 100ml travel-ready bottles'];
+// Messages that rotate in the promo bar at the top of every page. Keep them the same as the
+// store's announcement bar (themajorities.com), so both sites read as one.
+const DEFAULT_PROMO = 'Premium hair & skin care in 100ml travel-ready bottles';
+// A sale message shows only until its end date, then the bar falls back to DEFAULT_PROMO.
+const TIMED_PROMOS = [
+  // Ends Dec 25: hidden from midnight Dec 26, Dallas time
+  { text: '15% off selected retail bundles with HOLIDAY15 · Ends Dec 25', until: '2026-12-26T00:00:00-06:00' },
+];
+export const promoMessages = (now = new Date()) => {
+  const live = TIMED_PROMOS.filter(promo => now < new Date(promo.until)).map(promo => promo.text);
+  return live.length ? live : [DEFAULT_PROMO];
+};
 const PROMO_INTERVAL_MS = 4000;
 
 function PromoBar() {
   const [index, setIndex] = useState(0);
+  const PROMO_MESSAGES = promoMessages();
 
   useEffect(() => {
     const timer = setInterval(() => {
       setIndex((i) => (i + 1) % PROMO_MESSAGES.length);
     }, PROMO_INTERVAL_MS);
     return () => clearInterval(timer);
-  }, []);
+  }, [PROMO_MESSAGES.length]);
 
   // All messages share one grid cell, so the bar is always as tall as the longest
   // message (no layout jump when one wraps on a phone) and only the active one shows.
@@ -49,7 +60,9 @@ function PromoBar() {
   );
 }
 
-export function MobileHeader({ isLoggedIn, onLogout, unreadMessages, rankTitle, influencerApplied = false }) {
+export function MobileHeader({ isLoggedIn, onLogout, unreadMessages, rankTitle, influencerApplied = false, userEmail = '' }) {
+  // Signed in, the account icon is the member's initial in a black circle, like the store's header
+  const initial = isLoggedIn ? (String(userEmail).trim().match(/[a-z0-9]/i)?.[0] || '').toUpperCase() : '';
   const [menuOpen, setMenuOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const { lines, count, subtotal, changeQty, wishlist, cartOpen, setCartOpen } = useCart();
@@ -93,8 +106,8 @@ export function MobileHeader({ isLoggedIn, onLogout, unreadMessages, rankTitle, 
         <button type="button" className="ms-ib" aria-label="Open menu" onClick={() => setMenuOpen(true)}>{Icon.menu}</button>
         {/* The logo goes to the main store, like the Home menu item */}
         <a href="https://themajorities.com/" className="ms-logo"><img src={LOGO_SRC} alt="The Majorities" width="184" height="22" /></a>
+        {/* No rank badge in the desktop menu: the store's menu has none (it's in the phone menu and on the profile) */}
         <nav className="ms-nav" aria-label="Main">
-          {isLoggedIn && rankTitle && <RankBadge rankTitle={rankTitle} />}
           {navItems.map(([label, action]) => (
             <button type="button" key={label} onClick={action}>{label}</button>
           ))}
@@ -102,7 +115,7 @@ export function MobileHeader({ isLoggedIn, onLogout, unreadMessages, rankTitle, 
         <div className="ms-icons">
           <a href={storeUrl('/search', isLoggedIn)} className="ms-ib" aria-label="Search">{Icon.search}</a>
           <div className="ms-account">
-            {isLoggedIn ? <button type="button" className="ms-ib" aria-label="Account" aria-expanded={accountOpen} onClick={() => setAccountOpen(!accountOpen)}>{Icon.user}</button> : <Link to="/login" className="ms-ib" aria-label="Account">{Icon.user}</Link>}
+            {isLoggedIn ? <button type="button" className="ms-ib" aria-label="Account" aria-expanded={accountOpen} onClick={() => setAccountOpen(!accountOpen)}>{initial ? <span className="ms-avatar" aria-hidden="true">{initial}</span> : Icon.user}</button> : <Link to="/login" className="ms-ib" aria-label="Account">{Icon.user}</Link>}
             {isLoggedIn && accountOpen && <div className="ms-account-menu">
               <Link to="/profile" onClick={closeAll}>Profile</Link>
               <Link to="/?c=wishlist" onClick={closeAll}>Wishlist{wishlist.length > 0 ? ` (${wishlist.length})` : ''}</Link>
@@ -111,7 +124,8 @@ export function MobileHeader({ isLoggedIn, onLogout, unreadMessages, rankTitle, 
           </div>
           <button type="button" className="ms-ib" aria-label={`Cart, ${count} items`} onClick={() => setCartOpen(true)}>
             {Icon.bag}
-            <span className="ms-count">{count}</span>
+            {/* Like the store: no number on an empty cart */}
+            {count > 0 && <span className="ms-count">{count}</span>}
           </button>
         </div>
       </header>

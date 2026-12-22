@@ -329,7 +329,7 @@ export default function App() {
       <ScrollToTop />
       <PixelRouteTracker />
       <div style={styles.pageWrapper} className="ms-page">
-        <MobileHeader isLoggedIn={isLoggedIn} onLogout={handleLogout} unreadMessages={unreadMessages} rankTitle={rankTitle} wholesaleApproved={wholesaleApproved} influencerApplied={influencerApplied} />
+        <MobileHeader isLoggedIn={isLoggedIn} onLogout={handleLogout} unreadMessages={unreadMessages} rankTitle={rankTitle} wholesaleApproved={wholesaleApproved} influencerApplied={influencerApplied} userEmail={userEmail} />
         <Routes>
           <Route path="/" element={<LandingPage saveSetToProfile={saveSetToProfile} onAddPoints={addPoints} savedSets={savedSets} />} />
           <Route path="/login" element={shopifyConfig === null ? <p role="status">Loading sign-in…</p> : shopifyConfig.enabled ? <ShopifySignIn config={shopifyConfig} /> : <LoginPage onLogin={handleLoginSuccess} />} />

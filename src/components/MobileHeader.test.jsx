@@ -38,3 +38,14 @@ test('the logo links to the main store at themajorities.com', () => {
   render(<MemoryRouter><MobileHeader isLoggedIn={false} unreadMessages={0} onLogout={jest.fn()} /></MemoryRouter>);
   expect(screen.getByRole('link', { name: 'The Majorities' })).toHaveAttribute('href', 'https://themajorities.com/');
 });
+
+test('the promo bar matches the store: HOLIDAY15 through Dec 25, then the default message', () => {
+  const { promoMessages } = require('./MobileHeader');
+  expect(promoMessages(new Date('2026-12-25T23:59:00-06:00'))).toEqual(['15% off selected retail bundles with HOLIDAY15 · Ends Dec 25']);
+  expect(promoMessages(new Date('2026-12-26T00:00:00-06:00'))).toEqual(['Premium hair & skin care in 100ml travel-ready bottles']);
+});
+
+test('signed in, the account icon is the member initial, like the store header', () => {
+  render(<MemoryRouter><MobileHeader isLoggedIn userEmail="chris@example.com" unreadMessages={0} onLogout={jest.fn()} /></MemoryRouter>);
+  expect(screen.getByRole('button', { name: 'Account' })).toHaveTextContent('C');
+});

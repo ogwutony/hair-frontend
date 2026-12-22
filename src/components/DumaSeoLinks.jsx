@@ -24,6 +24,54 @@ export function BeforeYouGo({ rows }) {
   );
 }
 
+// Hub page guide: ranked "Top picks" with each review's verdict and facts, then an
+// "At a glance" table (same markup as hubGuideHtml in api/render.js)
+export function HubGuide({ guide, place }) {
+  if (!guide || guide.picks.length === 0) return null;
+  return (
+    <>
+      <section aria-labelledby="top-picks" style={{ marginTop: '32px', maxWidth: '760px' }}>
+        <h2 id="top-picks" style={{ fontSize: '24px', margin: '0 0 16px' }}>Top picks{place ? ` in ${place}` : ''}</h2>
+        <ol style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+          {guide.picks.map((p, idx) => (
+            <li key={p.id} style={{ padding: '16px 0', borderTop: idx ? '1px solid #eee' : 'none' }}>
+              <h3 style={{ fontSize: '18px', margin: '0 0 4px' }}>
+                <Link to={p.href} style={{ color: '#000', textDecoration: 'none' }}>{idx + 1}. {p.venue}</Link>
+              </h3>
+              {(p.where || p.rating) && (
+                <p style={{ margin: '0 0 6px', fontSize: '13px', color: '#666' }}>
+                  {[p.where, p.rating ? `★ ${p.rating.toFixed(1)}` : ''].filter(Boolean).join(' · ')}
+                </p>
+              )}
+              {p.verdict && <p style={{ margin: '0 0 6px', fontSize: '16px', lineHeight: 1.6, color: '#222' }}>{p.verdict}</p>}
+              {p.facts.length > 0 && <p style={{ margin: '0 0 6px', fontSize: '14px', color: '#444' }}>{p.facts.join(' · ')}</p>}
+              <Link to={p.href} aria-label={`Read the full review of ${p.venue}`} style={{ fontSize: '14px', color: '#1f4f99' }}>Read the full review</Link>
+            </li>
+          ))}
+        </ol>
+      </section>
+      {guide.glance.length > 0 && (
+        <section aria-labelledby="at-a-glance" style={{ marginTop: '24px', maxWidth: '760px', overflowX: 'auto' }}>
+          <h2 id="at-a-glance" style={{ fontSize: '20px', margin: '0 0 12px' }}>At a glance</h2>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '14px' }}>
+            <thead>
+              <tr>{['Spot', 'Best night', 'Cover', 'Dress code'].map(h => <th key={h} scope="col" style={{ textAlign: 'left', padding: '8px', borderBottom: '2px solid #ddd' }}>{h}</th>)}</tr>
+            </thead>
+            <tbody>
+              {guide.glance.map(p => (
+                <tr key={p.id}>
+                  <th scope="row" style={{ textAlign: 'left', padding: '8px', borderBottom: '1px solid #eee', fontWeight: 600 }}><Link to={p.href} style={{ color: '#000' }}>{p.venue}</Link></th>
+                  {['bestNight', 'cover', 'dressCode'].map(k => <td key={k} style={{ padding: '8px', borderBottom: '1px solid #eee', color: '#333' }}>{p.glance[k] || '—'}</td>)}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      )}
+    </>
+  );
+}
+
 export function PracticalFaq({ faq }) {
   if (!faq || faq.length === 0) return null;
   return (

@@ -351,7 +351,13 @@ export const TOPICS = [
   { slug: 'hookah-lounges', short: 'Hookah Lounges', name: 'Hookah Lounges', match: ({ venue, text }) => /hookah|sheesha|shisha/i.test(venue) || countMatches(/hookah|sheesha|shisha/, text) >= 2 },
   { slug: 'afrobeats', short: 'Afrobeats Nights', name: 'Afrobeats Nights', match: ({ text }) => /afrobeat/i.test(text) },
   { slug: 'latin-nights', short: 'Latin Nights', name: 'Latin Nights: Reggaeton, Salsa & Bachata', match: ({ text }) => countMatches(/reggaeton|bachata|salsa dancing|cumbia|latin music|latin night/, text) >= 1 },
+  {
+    slug: 'weeknights', short: 'Weeknight Spots', name: 'Weeknight Nights Out',
+    match: ({ text, bestNight }) => WEEKNIGHT.test(bestNight) || WEEKNIGHT.test(text),
+  },
 ];
+// "on a Wednesday", "Tuesday night", "Thursdays", "weeknight" — Monday to Thursday only
+const WEEKNIGHT = /\b(?:mondays?|tuesdays?|wednesdays?|thursdays?|weeknights?)\b/i;
 
 const cityHubSlug = (city) => slugify(city, 40);
 
@@ -371,15 +377,17 @@ export function dumaHubs(posts) {
     const hood = neighborhoodOf(place);
     if (hood) add(hood.slug, () => ({ kind: 'area', name: hood.name, short: hood.name, city: hood.city, region: place.region, label: placeLabel(place) }), item);
     add(cityHubSlug(place.city), () => ({ kind: 'city', name: place.city, short: place.city, city: place.city, region: place.region, label: place.cityState || place.city }), item);
-    const ctx = { prompt: String(item.prompt || ''), venue: place.venue, text: bodyOf(item) };
+    const ctx = { prompt: String(item.prompt || ''), venue: place.venue, text: bodyOf(item), bestNight: String((item.practical && item.practical.bestNight) || '') };
     TOPICS.forEach((t) => { if (t.match(ctx)) add(t.slug, () => ({ kind: 'topic', name: t.name, short: t.short }), item); });
   });
 
   const hubs = [];
   groups.forEach((g) => {
     if (g.items.length < HUB_MIN_POSTS) return;
-    // Newest first
-    g.items.sort((a, b) => ((validDate(b.createdAt) || 0) - (validDate(a.createdAt) || 0)));
+    // Full reviews first, then higher rated, then newest
+    g.items.sort((a, b) => (isThinPerspective(a) - isThinPerspective(b))
+      || ((normalizeRating(b.rating) || 0) - (normalizeRating(a.rating) || 0))
+      || ((validDate(b.createdAt) || 0) - (validDate(a.createdAt) || 0)));
     const venues = g.items.map(i => parseVenueLocation(i.location).venue);
     const features = [...new Set(g.items.flatMap(i => reviewFeatures(bodyOf(i))))]
       .map(f => (f === 'Cover' ? 'cover charges' : f === 'Dress Code' ? 'dress codes' : f.toLowerCase()));
@@ -405,9 +413,10 @@ export function dumaHubs(posts) {
     }
     const sample = joinAnd(venues.slice(0, 3), 'and').replace(/\.+$/, '');
     const intro = `${n} community review${n === 1 ? '' : 's'} of ${g.kind === 'topic' ? g.name.split(':')[0] : 'spots'} in ${where}, written by people who actually went — ${featureText}. Including ${sample}.`;
+    const editorial = HUB_EDITORIAL[g.slug] || '';
     hubs.push({
-      ...g, where, heading, title, intro,
-      description: clip(intro, 155),
+      ...g, where, heading, title, intro, editorial,
+      description: clip(editorial ? `${editorial} ${intro}` : intro, 155),
       path: `/duma/${g.slug}`,
       // A hub of nothing but short posts adds little on its own
       indexable: g.items.some(i => !isThinPerspective(i)),
@@ -415,6 +424,56 @@ export function dumaHubs(posts) {
   });
   const order = { area: 0, city: 1, topic: 2 };
   return hubs.sort((a, b) => (order[a.kind] - order[b.kind]) || (b.items.length - a.items.length) || a.name.localeCompare(b.name));
+}
+
+// Hand-written openings for the core hubs (plan step 4). General, checkable facts about the
+// place or scene only — anything about a specific venue comes from the reviews themselves.
+export const HUB_EDITORIAL = {
+  'deep-ellum': 'Deep Ellum, just east of Downtown Dallas, is the city’s long-running live-music and nightlife district: blocks of bars, clubs, music venues and murals along Elm, Main and Commerce Streets, close enough together that a night out usually means walking between spots.',
+  'bishop-arts': 'The Bishop Arts District in North Oak Cliff is a walkable pocket of independent restaurants, bars, boutiques and galleries southwest of Downtown Dallas, where an evening often starts with dinner and moves on to drinks and dancing nearby.',
+  afrobeats: 'Where to hear Afrobeats, amapiano and Afro-house in Texas: lounges, hookah spots and club nights reviewed by members who went, with the night, the crowd and the cost they found.',
+  'latin-nights': 'Reggaeton, salsa, bachata and cumbia nights in Texas, from weeknight dance lessons to late club floors, reviewed by members who went.',
+  weeknights: 'Not every good night out happens on a Saturday. These are the spots members went to on Monday-to-Thursday nights: dance lessons, industry nights, specials and easier crowds.',
+};
+
+/**
+ * The guide part of a hub page: up to `limit` "top picks" (full reviews first) with the
+ * review's own verdict sentence and practical facts, plus an "at a glance" table when at
+ * least two picks have a best night, cover or dress code. Nothing here is invented: an empty
+ * field stays empty.
+ */
+export function hubGuide(hub, limit = 8) {
+  const full = hub.items.filter(i => !isThinPerspective(i));
+  const pool = full.length >= 2 ? full : hub.items;
+  const picks = pool.slice(0, limit).map((item) => {
+    const place = parseVenueLocation(item.location) || {};
+    const text = bodyOf(item);
+    const fields = Object.fromEntries(practicalRows(item).map(r => [r.key, r.value]));
+    const pulled = practicalFacts(text);
+    // A pulled fact is "no cover" or "$20 cover"; shown as "Cover: none" / "Cover: $20"
+    const pulledCover = (pulled.find(f => /cover/.test(f)) || '').replace(/^no cover$/, 'none').replace(/ cover$/, '');
+    const cover = fields.cover || pulledCover;
+    const dressCode = fields.dressCode || (pulled.find(f => /dress code/.test(f)) || '');
+    const facts = [
+      fields.bestNight && `Best night: ${fields.bestNight}`,
+      cover && `Cover: ${cover}`,
+      fields.age || pulled.find(f => /^\d\d\+$/.test(f)),
+      dressCode && (fields.dressCode ? `Dress code: ${dressCode}` : dressCode.replace(/^./, c => c.toUpperCase())),
+      fields.music && `Music: ${fields.music}`,
+    ].filter(Boolean).slice(0, 4);
+    return {
+      id: itemKey(item),
+      href: perspectivePath(item),
+      venue: place.venue || clip(item.prompt, 60),
+      where: shortPlace(place),
+      rating: normalizeRating(item.rating),
+      verdict: clip(verdictSentence(text), 240),
+      facts,
+      glance: { bestNight: fields.bestNight || '', cover: cover ? cover.replace(/^./, c => c.toUpperCase()) : '', dressCode: dressCode ? dressCode.replace(/^./, c => c.toUpperCase()) : '' },
+    };
+  });
+  const withGlance = picks.filter(p => p.glance.bestNight || p.glance.cover || p.glance.dressCode);
+  return { picks, glance: withGlance.length >= 2 ? withGlance : [] };
 }
 
 /** The hubs a post belongs to, area first ("Deep Ellum", then "Dallas", then topics). */

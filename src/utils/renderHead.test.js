@@ -23,3 +23,14 @@ test('only community.themajorities.com is the production host', () => {
   expect(isProductionHost('majority-hair-frontend-git-x.vercel.app')).toBe(false);
   expect(isProductionHost(undefined)).toBe(false);
 });
+
+test('dollar amounts in titles, descriptions and page text are kept as written', () => {
+  const html = applyHead(shell, {
+    title: "Round Two Review: $7 cover, $&$' deals", description: 'Best late night. $20 cover, BYOB.',
+    canonical: '/duma/x', html: '<p>2-for-$12 shots, $1 off</p>', extraHead: '<meta name="x" content="$2" />',
+  });
+  expect(html).toContain('<meta name="description" content="Best late night. $20 cover, BYOB." />');
+  expect(html).toContain("<title>Round Two Review: $7 cover, $&amp;$&#39; deals</title>");
+  expect(html).toContain('<div id="root"><p>2-for-$12 shots, $1 off</p></div>');
+  expect(html).toContain('<meta name="x" content="$2" />');
+});

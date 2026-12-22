@@ -216,9 +216,10 @@ function applyHead(shell, page) {
   const setMeta = (attr, key, value) => {
     if (value == null) return;
     const re = new RegExp(`(<meta[^>]*${attr}="${key}"[^>]*content=")[^"]*(")`, 'i');
-    html = re.test(html) ? html.replace(re, `$1${esc(value)}$2`) : html.replace('</head>', `<meta ${attr}="${key}" content="${esc(value)}" />\n</head>`);
+    // Replacements are functions so "$20 cover" in the text isn't read as a $2 back-reference
+    html = re.test(html) ? html.replace(re, (_, open, close) => `${open}${esc(value)}${close}`) : html.replace('</head>', () => `<meta ${attr}="${key}" content="${esc(value)}" />\n</head>`);
   };
-  if (page.title) html = html.replace(/<title>[\s\S]*?<\/title>/i, `<title>${esc(page.title)}</title>`);
+  if (page.title) html = html.replace(/<title>[\s\S]*?<\/title>/i, () => `<title>${esc(page.title)}</title>`);
   setMeta('name', 'description', page.description);
   setMeta('property', 'og:title', page.title);
   setMeta('property', 'og:description', page.description);
@@ -228,7 +229,7 @@ function applyHead(shell, page) {
   if (page.canonical) {
     // The home page keeps the store's canonical (see LandingPage); every other page canonicalizes to the app host
     const url = page.canonical === '/' ? `${STORE_SITE}/` : `${SITE}${page.canonical}`;
-    html = html.replace(/<link\b(?=[^>]*\brel="canonical")[^>]*>/i, `<link data-rh="true" rel="canonical" href="${esc(url)}" />`);
+    html = html.replace(/<link\b(?=[^>]*\brel="canonical")[^>]*>/i, () => `<link data-rh="true" rel="canonical" href="${esc(url)}" />`);
     setMeta('property', 'og:url', url);
   }
   if (page.noindex) {
@@ -239,8 +240,8 @@ function applyHead(shell, page) {
     html = html.replace(/<script type="application\/ld\+json">(?:(?!<\/script>)[\s\S])*?"OnlineStore"[\s\S]*?<\/script>/i,
       () => `<script type="application/ld+json">${DUMA_SITE_JSONLD}</script>`);
   }
-  if (page.extraHead) html = html.replace('</head>', `${page.extraHead}\n</head>`);
-  if (page.html) html = html.replace(/<div id="root">\s*<\/div>/i, `<div id="root">${page.html}</div>`);
+  if (page.extraHead) html = html.replace('</head>', () => `${page.extraHead}\n</head>`);
+  if (page.html) html = html.replace(/<div id="root">\s*<\/div>/i, () => `<div id="root">${page.html}</div>`);
   return html;
 }
 

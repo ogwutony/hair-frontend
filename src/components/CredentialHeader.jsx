@@ -3,6 +3,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { getRankColor, getDumaPostCount, withLordPrefix, safeSocialUrl, normalizeMediaVideoUrl } from '../utils/helpers';
 import { styles } from '../utils/styles';
+import { mediaStill } from '../utils/perspectiveSeo.mjs';
 
 const SnapchatIcon = () => (
   <svg width="14" height="14" viewBox="0 0 448 418" fill="currentColor" style={{ marginRight: '6px', verticalAlign: 'text-bottom' }}>
@@ -43,8 +44,10 @@ export const CredentialHeader = ({ email, displayName, rankTitle, rankScore, ava
             <video src={normalizeMediaVideoUrl(avatarUrl)} style={{ width: '100%', height: '100%', objectFit: 'cover' }} autoPlay loop muted playsInline />
           ) : (
             <img
-              src={avatarUrl}
+              // Shown about 50px wide: a resized copy instead of the full upload
+              src={(mediaStill(avatarUrl, 160) || {}).src || avatarUrl}
               alt={nameToDisplay}
+              decoding="async"
               style={{ width: '100%', height: '100%', objectFit: 'cover' }}
               onError={(e) => {
                 e.target.onerror = null;

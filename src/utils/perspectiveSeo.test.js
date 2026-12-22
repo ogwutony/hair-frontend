@@ -1,7 +1,7 @@
 import {
   dumaHubs, hubsForPost, idFromParam, neighborhoodOf, normalizeRating, parseVenueLocation, perspectiveLinkText,
   perspectivePath, perspectiveSeo, placeLabel, practicalFacts, relatedPerspectives, reviewDescription, slugify,
-  STORE_CALLOUT, isThinPerspective, practicalFaq, practicalRows, verdictSentence, withDumaUtm,
+  STORE_CALLOUT, hubGuide, isThinPerspective, practicalFaq, practicalRows, verdictSentence, withDumaUtm,
 } from './perspectiveSeo.mjs';
 
 describe('parseVenueLocation', () => {
@@ -325,5 +325,49 @@ describe('"Before you go" facts', () => {
     const base = { _id: 'c'.repeat(24), prompt: 'P', location: item.location, response: words(140) };
     expect(isThinPerspective(base)).toBe(true);
     expect(isThinPerspective({ ...base, practical: { cover: 'Twenty dollars at the door after ten', parking: 'Free lot behind the building' } })).toBe(false);
+  });
+});
+
+describe('hub guide (plan step 4)', () => {
+  const words = (n, lead) => `${lead} More ${Array.from({ length: n }, () => "word").join(" ")}.`;
+  const post = (id, venue, extra = {}) => ({
+    _id: id.repeat(24).slice(0, 24), type: 'Culture', prompt: 'P',
+    location: `${venue}, 2700 Elm St, Dallas, TX 75226, USA`, createdAt: '2026-12-01T00:00:00Z', ...extra,
+  });
+  const posts = [
+    post('a', 'Thin Bar', { response: 'Short one on a Wednesday.' }),
+    post('b', 'Full Bar', { rating: 4, response: `${words(160, 'Full Bar is best for a crowd that wants to dance until close on a Thursday.')} No cover.` }),
+    post('c', 'Top Bar', { rating: 5, response: words(160, 'Top Bar stands out as the best rooftop in Deep Ellum for a big group.'), practical: { bestNight: 'Fridays', cover: '$10 after 10 PM', dressCode: 'Smart casual' } }),
+  ];
+  const hubs = dumaHubs(posts);
+  const deepEllum = hubs.find(h => h.slug === 'deep-ellum');
+
+  test('full reviews come first, highest rated first; the thin one is not a pick', () => {
+    expect(deepEllum.items.map(i => i._id[0])).toEqual(['c', 'b', 'a']);
+    expect(hubGuide(deepEllum).picks.map(p => p.venue)).toEqual(['Top Bar', 'Full Bar']);
+  });
+
+  test('picks carry the verdict and facts from the review, never invented ones', () => {
+    const [top, full] = hubGuide(deepEllum).picks;
+    expect(top.verdict).toBe('Top Bar stands out as the best rooftop in Deep Ellum for a big group.');
+    expect(top.facts).toEqual(['Best night: Fridays', 'Cover: $10 after 10 PM', 'Dress code: Smart casual']);
+    expect(full.facts).toEqual(['Cover: none']);
+  });
+
+  test('the at-a-glance table needs two spots with facts', () => {
+    expect(hubGuide(deepEllum).glance.map(p => p.glance)).toEqual([
+      { bestNight: 'Fridays', cover: '$10 after 10 PM', dressCode: 'Smart casual' },
+      { bestNight: '', cover: 'None', dressCode: '' },
+    ]);
+  });
+
+  test('core hubs get the written opening, used in the description too', () => {
+    expect(deepEllum.editorial).toMatch(/^Deep Ellum, just east of Downtown Dallas/);
+    expect(deepEllum.description.startsWith('Deep Ellum, just east')).toBe(true);
+  });
+
+  test('a weeknights hub collects Monday–Thursday nights', () => {
+    const week = hubs.find(h => h.slug === 'weeknights');
+    expect(week.items.map(i => i._id[0]).sort()).toEqual(['a', 'b']);
   });
 });

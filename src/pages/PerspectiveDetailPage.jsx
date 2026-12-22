@@ -12,7 +12,7 @@ import { StarRatingDisplay } from '../components/StarRating';
 import { BACKEND_URL } from '../utils/constants';
 import { getRankTitle, normalizeMediaVideoUrl } from '../utils/helpers';
 import { isVideoMediaUrl, stripFocus } from '../utils/mediaFocus';
-import { clip, dumaHubs, hubsForPost, idFromParam, perspectiveSeo, postBreadcrumbJsonLd, relatedPerspectives } from '../utils/perspectiveSeo.mjs';
+import { clip, dumaHubs, hubsForPost, idFromParam, mediaStill, perspectiveSeo, postBreadcrumbJsonLd, relatedPerspectives } from '../utils/perspectiveSeo.mjs';
 import { BeforeYouGo, DumaDirectory, PracticalFaq, StoreCallout, isPublicPerspective } from '../components/DumaSeoLinks';
 import { PostComments, PostVotes, ShareButtons } from '../components/PostComments';
 import { DumaHubPage } from './DumaHubPage';
@@ -117,9 +117,13 @@ export const PerspectiveDetailPage = ({ authToken, userEmail, onAddPoints }) => 
         <div style={{ display: 'grid', gap: '10px', margin: '24px 0' }}>
           {media.map((url, idx) => {
             const isVideo = isVideoMediaUrl(url) || /\.hevc$/i.test(stripFocus(url));
+            // Nothing downloads until it's needed: videos wait for a tap (a still frame shows
+            // meanwhile, in a box sized up front so the page doesn't jump), photos are resized
+            // and, below the first, loaded as they scroll into view.
+            const still = mediaStill(url, 1080);
             return isVideo
-              ? <video key={idx} src={normalizeMediaVideoUrl(url)} controls playsInline preload="metadata" style={{ width: '100%', borderRadius: '12px', background: '#000' }} />
-              : <img key={idx} src={stripFocus(url)} alt={`${clip(seo.heading, 60)} — attachment ${idx + 1}`} style={{ width: '100%', borderRadius: '12px' }} />;
+              ? <video key={idx} src={normalizeMediaVideoUrl(url)} poster={still ? still.src : undefined} controls playsInline preload="none" style={{ width: '100%', aspectRatio: '4 / 5', maxHeight: '80vh', objectFit: 'contain', borderRadius: '12px', background: '#000' }} />
+              : <img key={idx} src={still ? still.src : stripFocus(url)} alt={`${clip(seo.heading, 60)} — attachment ${idx + 1}`} loading={idx === 0 ? 'eager' : 'lazy'} decoding="async" style={{ width: '100%', borderRadius: '12px' }} />;
           })}
         </div>
       )}

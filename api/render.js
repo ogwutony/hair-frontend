@@ -90,6 +90,20 @@ function directoryHtml(hubs, { exclude } = {}) {
     `<div><h2 style="font-size:14px;margin:0 0 10px">${label}</h2><ul style="list-style:none;margin:0;padding:0">${list.map(h => `<li><a href="${esc(h.path)}" style="color:#666;text-decoration:none;font-size:14px;line-height:2.1">${esc(h.short || h.name)}</a></li>`).join('')}</ul></div>`).join('')}</nav>`;
 }
 
+// Hub page guide, like the React HubGuide: ranked "Top picks" and an "At a glance" table
+function hubGuideHtml(guide, place) {
+  if (!guide.picks.length) return '';
+  const picks = guide.picks.map((p, idx) => `<li style="padding:16px 0;${idx ? 'border-top:1px solid #eee' : ''}">
+<h3 style="font-size:18px;margin:0 0 4px"><a href="${esc(p.href)}" style="color:#000;text-decoration:none">${idx + 1}. ${esc(p.venue)}</a></h3>
+${p.where || p.rating ? `<p style="margin:0 0 6px;font-size:13px;color:#666">${esc([p.where, p.rating ? `★ ${p.rating.toFixed(1)}` : ''].filter(Boolean).join(' · '))}</p>` : ''}${p.verdict ? `<p style="margin:0 0 6px;font-size:16px;line-height:1.6">${esc(p.verdict)}</p>` : ''}${p.facts.length ? `<p style="margin:0 0 6px;font-size:14px;color:#444">${esc(p.facts.join(' · '))}</p>` : ''}
+<a href="${esc(p.href)}" aria-label="Read the full review of ${esc(p.venue)}" style="font-size:14px">Read the full review</a></li>`).join('');
+  const cell = 'padding:8px;border-bottom:1px solid #eee';
+  const glance = guide.glance.length
+    ? `<section aria-labelledby="at-a-glance" style="margin-top:24px;max-width:760px;overflow-x:auto"><h2 id="at-a-glance" style="font-size:20px;margin:0 0 12px">At a glance</h2><table style="width:100%;border-collapse:collapse;font-size:14px"><thead><tr>${['Spot', 'Best night', 'Cover', 'Dress code'].map(h => `<th scope="col" style="text-align:left;padding:8px;border-bottom:2px solid #ddd">${h}</th>`).join('')}</tr></thead><tbody>${guide.glance.map(p => `<tr><th scope="row" style="text-align:left;${cell};font-weight:600"><a href="${esc(p.href)}" style="color:#000">${esc(p.venue)}</a></th>${['bestNight', 'cover', 'dressCode'].map(k => `<td style="${cell}">${esc(p.glance[k] || '—')}</td>`).join('')}</tr>`).join('')}</tbody></table></section>`
+    : '';
+  return `<section aria-labelledby="top-picks" style="margin-top:32px;max-width:760px"><h2 id="top-picks" style="font-size:24px;margin:0 0 16px">Top picks${place ? ` in ${esc(place)}` : ''}</h2><ol style="list-style:none;margin:0;padding:0">${picks}</ol></section>${glance}`;
+}
+
 function storeCalloutHtml(seoLib, where) {
   const c = seoLib.STORE_CALLOUT;
   return `<aside style="margin:48px 0 0;padding:18px 22px;border-radius:8px;background:#f5f5f5;font-size:14px;color:#333"><p style="margin:0">${esc(c.lead(where))} <a href="${esc(c.hrefFor(where))}" style="font-weight:600;color:#000">${esc(c.linkText)}</a>${esc(c.tail)}</p></aside>`;
@@ -139,10 +153,13 @@ async function hubPage(slug) {
   const hubs = seoLib.dumaHubs(publicPerspectives(items));
   const hub = hubs.find(h => h.slug === slug);
   if (!hub) return null;
+  const where = hub.kind === 'topic' ? hub.where.split(/,| &/)[0] : hub.kind === 'area' ? hub.name : hub.city;
   const body = `<p style="font-size:13px"><a href="/duma">The Duma</a> › ${esc(hub.where || hub.name)}</p>
-<h1 style="font-size:28px;line-height:1.3;margin-bottom:6px">${esc(hub.heading)}</h1><p style="color:#555">${esc(hub.intro)}</p>
-<section style="margin-top:28px">${gridHtml(hub.items.map(i => gridCardHtml(i, seoLib, { excerpt: 160 })))}</section>
-${storeCalloutHtml(seoLib, hub.kind === 'topic' ? hub.where.split(/,| &/)[0] : hub.kind === 'area' ? hub.name : hub.city)}
+<h1 style="font-size:28px;line-height:1.3;margin-bottom:6px">${esc(hub.heading)}</h1>${hub.editorial ? `<p style="font-size:18px;max-width:720px;margin:0 0 8px">${esc(hub.editorial)}</p>` : ''}<p style="color:#555;max-width:720px">${esc(hub.intro)}</p>
+${hubGuideHtml(seoLib.hubGuide(hub), hub.kind === 'topic' ? '' : where)}
+<h2 style="font-size:20px;margin:40px 0 0">All ${hub.items.length} reviews</h2>
+<section style="margin-top:20px">${gridHtml(hub.items.map(i => gridCardHtml(i, seoLib, { excerpt: 160 })))}</section>
+${storeCalloutHtml(seoLib, where)}
 ${directoryHtml(hubs, { exclude: hub.slug })}`;
   return {
     ...(hub.indexable ? {} : { noindex: true }),

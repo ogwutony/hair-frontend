@@ -455,13 +455,89 @@ export const postBreadcrumbJsonLd = (seo, hub) => JSON.stringify(breadcrumbs([
 ])).replace(/</g, '\\u003c');
 
 // ---- Store link ---------------------------------------------------------------------
+/**
+ * A themajorities.com link tagged so GA4 counts the visit as coming from the Duma:
+ * utm_source=duma, utm_medium=referral, utm_campaign = which link (store_callout, header…),
+ * utm_content = where it was clicked (a city or hub, e.g. bishop-arts), when known.
+ */
+export function withDumaUtm(url, campaign, content) {
+  const u = new URL(url, 'https://themajorities.com');
+  u.searchParams.set('utm_source', 'duma');
+  u.searchParams.set('utm_medium', 'referral');
+  u.searchParams.set('utm_campaign', campaign);
+  const tag = content ? slugify(String(content), 60) : '';
+  if (tag) u.searchParams.set('utm_content', tag);
+  return u.href;
+}
+
 // Small callout from going-out pages to the travel-size bundle on the store.
 export const STORE_CALLOUT = {
   href: 'https://themajorities.com/products/the-majorities-3-bottle-hair-routine-bundle-individual-bottles',
+  // The link to use on a page: tagged with the city / hub it was clicked from
+  hrefFor: (where) => withDumaUtm(STORE_CALLOUT.href, 'store_callout', where),
   linkText: '3-Bottle Hair Routine Bundle',
   lead: (where) => `Heading out${where ? ` in ${where}` : ''}? Keep your look fresh with our`,
   tail: ' — shampoo, conditioner and hair oil in 100 ml travel sizes that fit in a clutch or carry-on.',
 };
+
+// Practical facts a searcher wants in the snippet, pulled only from what the review says
+// ("$20 cover", "18+", "BYOB"). Nothing is guessed: a fact the text doesn't state is left out.
+const PRACTICAL_FACTS = [
+  [/\bno cover\b|\bfree (?:entry|to get in)\b/i, () => 'no cover'],
+  [/\$\s?(\d{1,3})\s*(?:cover\b|to get in\b|at the door\b|entry\b)|\bcover(?: charge)?[^.$]{0,40}\$\s?(\d{1,3})\b|\bcosts \$\s?(\d{1,3}) to get in\b/i, (m) => `$${m[1] || m[2] || m[3]} cover`],
+  [/\b(18|21)\s*(?:and up|&\s*up|\+)/i, (m) => `${m[1]}+`],
+  [/\bno (?:strict |real )?dress code\b/i, () => 'no strict dress code'],
+  [/\bBYOB\b/, () => 'BYOB'],
+  [/\bvalet\b/i, () => 'valet parking'],
+  [/\bfree parking\b/i, () => 'free parking'],
+  [/\bbeers? (?:are|is|was|were|for|at|running around|around) \$\s?(\d{1,2})\b|\$\s?(\d{1,2}) beers?\b|\ba beer for \$\s?(\d{1,2})\b/i, (m) => `beers about $${m[1] || m[2] || m[3]}`],
+];
+export const practicalFacts = (text) => {
+  const t = String(text || '');
+  const facts = [...new Set(PRACTICAL_FACTS.map(([re, label]) => { const m = re.exec(t); return m ? label(m) : null; }).filter(Boolean))];
+  // A stated price wins over a "no cover" mention elsewhere (e.g. "no cover before 10, $20 after")
+  return facts.some(f => /^\$\d+ cover$/.test(f)) ? facts.filter(f => f !== 'no cover') : facts;
+};
+
+// The sentence that says who a place is for ("It is best for…", "…stands out as…"), else the
+// opening. Strongest wording first, so "best for a mature crowd" beats "perfect for a 4 AM romance".
+const VERDICTS = [
+  /\b(?:best for|works best for|ideal for)\b/i,
+  /\b(?:stands out|must[- ]visit|best[- ]kept|go-to)\b/i,
+  /(?<!\bnot )\bthe best\b|\bone of the (?:best|top)\b/i,
+  /\b(?:perfect|ideal) (?:spot|place)\b|\bworth (?:it|checking|a visit|the trip)\b/i,
+];
+const sentencesOf = (text) => String(text || '')
+  .split(/\n+/)
+  .map(line => line.replace(/\s+/g, ' ').trim())
+  // A heading line such as "Crafty Crab - 340 Singleton Blvd, Dallas" isn't a sentence
+  .filter((line, i, lines) => line && !(lines.length > 1 && line.length < 90 && !/[.!?…)]$/.test(line) && /\d/.test(line)))
+  .flatMap(line => line.split(/(?<=[.!?)])\s+(?=[A-Z0-9“"(])/))
+  .filter(Boolean);
+export function verdictSentence(text) {
+  const sentences = sentencesOf(text);
+  if (!sentences.length) return '';
+  for (const re of VERDICTS) {
+    const hit = sentences.find(x => re.test(x) && x.length >= 45 && !/:$/.test(x));
+    if (hit) return hit;
+  }
+  // A very short opening ("Dominican Restaurant & Lounge.") says little on its own
+  return sentences[0].length < 45 && sentences[1] ? `${sentences[0]} ${sentences[1]}` : sentences[0];
+}
+
+/**
+ * Search snippet for a review: the verdict sentence plus the practical facts it states
+ * ("…the perfect late-night destination. $20 cover, BYOB."), at most 155 characters.
+ * The facts always fit; the sentence is shortened to make room.
+ */
+export function reviewDescription(text, max = 155) {
+  const verdict = verdictSentence(text);
+  const facts = practicalFacts(text);
+  if (!facts.length) return clip(verdict || text, max);
+  const tail = `${facts.join(', ').replace(/^./, c => c.toUpperCase())}.`;
+  if (!verdict) return clip(tail, max);
+  return `${clip(verdict, max - tail.length - 1)} ${tail}`;
+}
 
 /**
  * Everything the /duma/:id page needs for search: <title>, description,
@@ -501,7 +577,7 @@ export function perspectiveSeo(item, id, posts = null) {
       reviewName,
     ])
     : `${clip(prompt, 60)}${TITLE_SUFFIX}`;
-  const description = clip(text, 155)
+  const description = (venue ? reviewDescription(text) : clip(text, 155))
     || (venue ? `Read a community review of ${venue}${where ? ` in ${where}` : ''} on ${BRAND}.` : '');
 
   let jsonLd;

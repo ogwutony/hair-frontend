@@ -16,6 +16,38 @@ const loadPerspectiveSeo = () => (perspectiveSeoModule ||= import('../src/utils/
 
 const DEFAULT_DESC = 'Shop multicultural hair care and skincare from The Majorities. Discover shampoos, conditioners, hair oil, facial care, and travel-size routine bundles.';
 
+// Duma pages describe the Duma, not the store: the shell's site-wide JSON-LD (an OnlineStore
+// selling hair care) is swapped for this graph, and fallbacks use DUMA_DESC.
+const DUMA_DESC = 'Nightlife, bar, restaurant, and activity reviews across Dallas, Austin, Fort Worth, and Addison — cover charges, dress codes, music, and local vibes.';
+const DUMA_SITE_JSONLD = JSON.stringify({
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'Organization',
+      '@id': 'https://themajorities.com/#organization',
+      name: 'The Majorities',
+      url: 'https://themajorities.com',
+      logo: 'https://themajorities.com/logo512.png',
+      sameAs: ['https://www.instagram.com/themajorities123/', 'https://www.tiktok.com/@themajoritiesofficial'],
+      description: 'The Majorities publishes The Duma, first-hand community reviews of nightlife, bars, restaurants and activities in Dallas, Austin and Fort Worth.',
+    },
+    {
+      '@type': 'WebSite',
+      '@id': `${SITE}/duma#website`,
+      name: 'The Duma',
+      url: `${SITE}/duma`,
+      description: DUMA_DESC,
+      inLanguage: 'en-US',
+      publisher: { '@id': 'https://themajorities.com/#organization' },
+    },
+  ],
+}).replace(/</g, '\\u003c');
+
+// Only the production host may be indexed. Staging and preview deployments of this app
+// (e.g. *.vercel.app) answer with X-Robots-Tag: noindex, so they can't compete with it in search.
+const PRODUCTION_HOST = new URL(SITE).host;
+const isProductionHost = (host) => String(host || '').split(':')[0].toLowerCase() === PRODUCTION_HOST;
+
 // Members-only or utility screens: served normally, but kept out of search
 const NOINDEX = [/^\/login$/, /^\/signup$/, /^\/forgot-password$/, /^\/reset-password\//, /^\/profile$/, /^\/messages$/, /^\/culture$/,
   /^\/orders$/, /^\/admin(\/|$)/, /^\/auth\//, /^\/oauth\//, /^\/model$/, /^\/wholesale$/];
@@ -60,7 +92,7 @@ function directoryHtml(hubs, { exclude } = {}) {
 
 function storeCalloutHtml(seoLib, where) {
   const c = seoLib.STORE_CALLOUT;
-  return `<aside style="margin:48px 0 0;padding:18px 22px;border-radius:8px;background:#f5f5f5;font-size:14px;color:#333"><p style="margin:0">${esc(c.lead(where))} <a href="${esc(c.href)}" style="font-weight:600;color:#000">${esc(c.linkText)}</a>${esc(c.tail)}</p></aside>`;
+  return `<aside style="margin:48px 0 0;padding:18px 22px;border-radius:8px;background:#f5f5f5;font-size:14px;color:#333"><p style="margin:0">${esc(c.lead(where))} <a href="${esc(c.hrefFor(where))}" style="font-weight:600;color:#000">${esc(c.linkText)}</a>${esc(c.tail)}</p></aside>`;
 }
 
 async function dumaPage({ perspectivesOnly }) {
@@ -92,6 +124,7 @@ async function dumaPage({ perspectivesOnly }) {
       : 'Nightlife, bar, restaurant, and activity reviews across Dallas, Austin, Fort Worth, and Addison — cover charges, dress codes, music, and local vibes.',
     // /perspectives lists the same posts as /duma, so it names /duma as the original
     canonical: '/duma',
+    duma: true,
     html: wrap(body).replace('max-width:1100px;margin:0 auto;padding:40px 20px', 'max-width:1100px;margin:0 auto;padding:48px 20px'),
     extraHead: itemList ? `<script data-rh="true" type="application/ld+json">${JSON.stringify(itemList).replace(/</g, '\\u003c')}</script>` : undefined,
     ...(items ? { ttl: 300 } : { status: 503, noCache: true }),
@@ -101,7 +134,7 @@ async function dumaPage({ perspectivesOnly }) {
 // /duma/deep-ellum, /duma/addison, /duma/country-bars-and-dance-halls …
 async function hubPage(slug) {
   const items = await fetchDuma();
-  if (!items) return { status: 503, noCache: true, title: 'The Duma | The Majorities', description: DEFAULT_DESC, canonical: `/duma/${slug}`, html: wrap('<p>Loading reviews…</p><p><a href="/duma">Browse the Duma</a></p>') };
+  if (!items) return { status: 503, noCache: true, duma: true, title: 'The Duma | The Majorities', description: DUMA_DESC, canonical: `/duma/${slug}`, html: wrap('<p>Loading reviews…</p><p><a href="/duma">Browse the Duma</a></p>') };
   const seoLib = await loadPerspectiveSeo();
   const hubs = seoLib.dumaHubs(publicPerspectives(items));
   const hub = hubs.find(h => h.slug === slug);
@@ -113,7 +146,7 @@ ${storeCalloutHtml(seoLib, hub.kind === 'topic' ? hub.where.split(/,| &/)[0] : h
 ${directoryHtml(hubs, { exclude: hub.slug })}`;
   return {
     ...(hub.indexable ? {} : { noindex: true }),
-    title: hub.title, description: hub.description, canonical: hub.path,
+    title: hub.title, description: hub.description, canonical: hub.path, duma: true,
     html: wrap(body),
     extraHead: `<script data-rh="true" type="application/ld+json">${seoLib.hubJsonLd(hub)}</script>`, ttl: 300,
   };
@@ -123,7 +156,7 @@ async function perspectivePage(id, requestedPath) {
   const items = await fetchDuma();
   // Backend unreachable (e.g. Render cold start): answer 503 + no-store so Google retries later
   // instead of indexing and caching a placeholder page.
-  if (!items) return { status: 503, noCache: true, title: 'Perspective | The Majorities', description: DEFAULT_DESC, canonical: `/duma/${id}`, html: wrap('<p>Loading perspective…</p><p><a href="/duma">Browse the Duma</a></p>') };
+  if (!items) return { status: 503, noCache: true, duma: true, title: 'Perspective | The Majorities', description: DUMA_DESC, canonical: `/duma/${id}`, html: wrap('<p>Loading perspective…</p><p><a href="/duma">Browse the Duma</a></p>') };
   const item = publicPerspectives(items).find(i => itemId(i) === id);
   if (!item) return { status: 404, noindex: true, title: 'Perspective not found | The Majorities', description: DEFAULT_DESC, html: wrap('<h1>This perspective isn’t available</h1><p><a href="/duma">Browse the Duma</a></p>'), ttl: 60 };
   const seoLib = await loadPerspectiveSeo();
@@ -153,7 +186,7 @@ ${hubLinks}${seo.place ? storeCalloutHtml(seoLib, mainHub && mainHub.kind === 'a
   return {
     // Thin pages stay reachable but are kept out of search (see MIN_INDEX_WORDS)
     ...(seo.thin ? { noindex: true } : {}),
-    title: seo.title, description: seo.description || DEFAULT_DESC, canonical: seo.path,
+    title: seo.title, description: seo.description || DUMA_DESC, canonical: seo.path, duma: true,
     ogType: 'article', html: wrap(body).replace('max-width:1100px', 'max-width:760px'),
     // data-rh lets react-helmet-async take this tag over on load instead of adding a duplicate
     extraHead: `<script data-rh="true" type="application/ld+json">${seo.jsonLd}</script>\n<script data-rh="true" type="application/ld+json">${postBreadcrumbJsonLd(seo, mainHub)}</script>`, ttl: 300,
@@ -201,6 +234,10 @@ function applyHead(shell, page) {
   if (page.noindex) {
     html = html.replace(/<link\b(?=[^>]*\brel="canonical")[^>]*>\s*/i, '');
     html = html.replace('</head>', '<meta name="robots" content="noindex" />\n</head>');
+  }
+  if (page.duma) {
+    html = html.replace(/<script type="application\/ld\+json">(?:(?!<\/script>)[\s\S])*?"OnlineStore"[\s\S]*?<\/script>/i,
+      () => `<script type="application/ld+json">${DUMA_SITE_JSONLD}</script>`);
   }
   if (page.extraHead) html = html.replace('</head>', `${page.extraHead}\n</head>`);
   if (page.html) html = html.replace(/<div id="root">\s*<\/div>/i, `<div id="root">${page.html}</div>`);
@@ -254,8 +291,9 @@ module.exports = async (req, res) => {
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('Cache-Control', page.noCache ? 'no-store' : `public, max-age=0, s-maxage=${page.ttl || 300}, stale-while-revalidate=86400`);
   if (page.status === 503) res.setHeader('Retry-After', '120');
-  if (page.noindex) res.setHeader('X-Robots-Tag', 'noindex');
+  if (page.noindex || !isProductionHost(host)) res.setHeader('X-Robots-Tag', 'noindex');
   res.end(applyHead(shell, page));
 };
 
 module.exports.applyHead = applyHead; // for tests
+module.exports.isProductionHost = isProductionHost;

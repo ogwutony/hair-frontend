@@ -7,6 +7,7 @@ import { SHOP_ITEM_BY_ID } from '../utils/shopCatalog';
 import { formatCurrency } from '../utils/helpers';
 import { RankBadge } from './RankBadge';
 import { storeUrl } from '../utils/shopifyAuth';
+import { withDumaUtm } from '../utils/perspectiveSeo.mjs';
 import '../mobileShop.css';
 
 const Icon = {
@@ -82,7 +83,10 @@ export function MobileHeader({ isLoggedIn, onLogout, unreadMessages, rankTitle, 
   const go = (to) => { closeAll(); navigate(to); };
   const logout = () => { closeAll(); onLogout(); };
   // Signed-in members are signed in to the store on their first visit there, so they never log in twice
-  const goShop = path => { closeAll(); window.location.assign(storeUrl(path, isLoggedIn)); };
+  // From a Duma page, store links are tagged so GA4 can count Duma → store visits (not the link back to the Duma)
+  const tagged = (path) => (/^\/duma(\/|$)/i.test(window.location.pathname) && !/^\/duma/i.test(path)
+    ? withDumaUtm(path, 'header').replace('https://themajorities.com', '') : path);
+  const goShop = path => { closeAll(); window.location.assign(storeUrl(tagged(path), isLoggedIn)); };
   // Same items, in the same order, as the store's header menu at themajorities.com
   const navItems = [
     ['Home', () => goShop('/')],

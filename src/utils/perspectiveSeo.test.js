@@ -1,6 +1,7 @@
 import {
   dumaHubs, hubsForPost, idFromParam, neighborhoodOf, normalizeRating, parseVenueLocation, perspectiveLinkText,
-  perspectivePath, perspectiveSeo, placeLabel, relatedPerspectives, slugify,
+  perspectivePath, perspectiveSeo, placeLabel, practicalFacts, relatedPerspectives, reviewDescription, slugify,
+  STORE_CALLOUT, verdictSentence, withDumaUtm,
 } from './perspectiveSeo.mjs';
 
 describe('parseVenueLocation', () => {
@@ -248,5 +249,43 @@ describe('feed helpers', () => {
       .toEqual({ '@type': 'AggregateRating', ratingValue: 4.5, ratingCount: 2, bestRating: 5, worstRating: 1 });
     const ld = JSON.parse(perspectiveSeo({ _id: 'a'.repeat(24), response: 'x', ...at(5) }, 'a'.repeat(24), [at(5), at(4)]).jsonLd);
     expect(ld.itemReviewed.aggregateRating.ratingValue).toBe(4.5);
+  });
+});
+
+describe('review search descriptions', () => {
+  const xsheesha = 'XSheesha Palace Hookah Lounge is a fantastic Afro-beats lounge. The atmosphere is energetic, with a live DJ and a neon photo wall—perfect for sparking a 4 AM romance. The venue is completely BYOB without any extra fees, with a straightforward $20 cover charge at the door. It is best for a mature crowd that still wants to dance late and keep the night going.';
+
+  test('the verdict sentence plus the practical facts the review states', () => {
+    expect(reviewDescription(xsheesha)).toBe('It is best for a mature crowd that still wants to dance late and keep the night going. $20 cover, BYOB.');
+  });
+
+  test('facts are only what the text says', () => {
+    expect(practicalFacts('It costs $10 to get in. This is an 18 and up bar. Beers are $6 and shots are $7')).toEqual(['$10 cover', '18+', 'beers about $6']);
+    expect(practicalFacts('There’s no strict dress code and valet is out front.')).toEqual(['no strict dress code', 'valet parking']);
+    expect(practicalFacts('No cover before 10, then a $15 cover at the door.')).toEqual(['$15 cover']);
+    expect(practicalFacts('Great music and a friendly crowd.')).toEqual([]);
+  });
+
+  test('a heading line, a negated "best" and a sentence ending in a colon are skipped', () => {
+    expect(verdictSentence('Crafty Crab - 340 Singleton Blvd, Dallas\nI visited Crafty Crab in Trinity Groves on a Monday, and it was quite an experience!'))
+      .toBe('I visited Crafty Crab in Trinity Groves on a Monday, and it was quite an experience!');
+    expect(verdictSentence('Round Two is a super fun West Dallas bar arcade with pool tables. It is not the best spot for a solo drinker who wants quiet. Specials that make the cover worth it:'))
+      .toBe('Round Two is a super fun West Dallas bar arcade with pool tables.');
+  });
+
+  test('always at most 155 characters, with the facts kept whole', () => {
+    const long = `${'A very long opening sentence about the place that keeps going and going '.repeat(4)}. No cover and BYOB.`;
+    const d = reviewDescription(long);
+    expect(d.length).toBeLessThanOrEqual(155);
+    expect(d.endsWith('No cover, BYOB.')).toBe(true);
+  });
+});
+
+describe('Duma → store links', () => {
+  test('carry utm tags naming the link and where it was clicked', () => {
+    const u = new URL(withDumaUtm('https://themajorities.com/collections/hair-care', 'header'));
+    expect(Object.fromEntries(u.searchParams)).toEqual({ utm_source: 'duma', utm_medium: 'referral', utm_campaign: 'header' });
+    expect(new URL(STORE_CALLOUT.hrefFor('Bishop Arts')).searchParams.get('utm_content')).toBe('bishop-arts');
+    expect(STORE_CALLOUT.hrefFor('Dallas')).toMatch(/^https:\/\/themajorities\.com\/products\/the-majorities-3-bottle-hair-routine-bundle/);
   });
 });

@@ -74,7 +74,7 @@ async function dumaPage({ perspectivesOnly }) {
   const hubs = dumaHubs(all);
   // Only pages that are indexable go into the ItemList
   const listed = perspectives.filter(p => !isThinPerspective(p));
-  const itemList = listed.length ? { '@context': 'https://schema.org', '@type': 'ItemList', name: perspectivesOnly ? 'Perspectives' : 'Dallas Nightlife, Bar & Restaurant Reviews', itemListElement: listed.slice(0, 30).map((p, i) => ({ '@type': 'ListItem', position: i + 1, url: `${SITE}${perspectivePath(p)}`, name: clip(p.prompt || 'A perspective from The Majorities', 100) })) } : null;
+  const itemList = listed.length ? { '@context': 'https://schema.org', '@type': 'ItemList', name: perspectivesOnly ? 'Perspectives' : 'Dallas Nightlife, Bars, Restaurants & Activities', itemListElement: listed.slice(0, 30).map((p, i) => ({ '@type': 'ListItem', position: i + 1, url: `${SITE}${perspectivePath(p)}`, name: clip(p.prompt || 'A perspective from The Majorities', 100) })) } : null;
   let body = `<section style="margin:0 0 56px">
 <div><p style="margin:0 0 14px;font-size:12px;text-transform:uppercase;letter-spacing:.2em;color:#333">${perspectivesOnly ? 'Perspectives' : 'The Duma'}</p>
 <h1 style="margin:0 0 28px;font-size:44px;line-height:1.08;font-weight:700;letter-spacing:-.02em;color:#000">${perspectivesOnly ? 'Perspectives from the community.' : 'Nightlife, Bar, Restaurant, and Activities'}</h1>
@@ -86,10 +86,10 @@ async function dumaPage({ perspectivesOnly }) {
   if (!perspectivesOnly) body += storeCalloutHtml(seoLib, 'Dallas');
   body += directoryHtml(hubs);
   return {
-    title: perspectivesOnly ? 'Perspectives | The Majorities' : 'The Duma | Dallas Nightlife, Bar & Restaurant Reviews',
+    title: perspectivesOnly ? 'Perspectives | The Majorities' : 'The Duma | Dallas Nightlife, Bars, Restaurants & Activities',
     description: perspectivesOnly
       ? 'Read perspectives on beauty, culture and identity shared by The Majorities community.'
-      : 'Nightlife, bar, and restaurant reviews across Dallas, Austin, Fort Worth, and Addison — cover charges, dress codes, music, and honest local vibes.',
+      : 'Nightlife, bar, restaurant, and activity reviews across Dallas, Austin, Fort Worth, and Addison — cover charges, dress codes, music, and local vibes.',
     // /perspectives lists the same posts as /duma, so it names /duma as the original
     canonical: '/duma',
     html: wrap(body).replace('max-width:1100px;margin:0 auto;padding:40px 20px', 'max-width:1100px;margin:0 auto;padding:48px 20px'),

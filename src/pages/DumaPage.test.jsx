@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, within } from '@testing-library/react';
+import { render, screen, fireEvent, within, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { HelmetProvider } from 'react-helmet-async';
 import { DumaPage } from './DumaPage';
@@ -250,4 +250,12 @@ test('the Duma heading reads "Nightlife, Bar, Restaurant, and Activities" with n
   show('culture', { authToken: null });
   expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Nightlife, Bar, Restaurant, and Activities');
   expect(screen.queryByText(/Honest takes from people who went/)).not.toBeInTheDocument();
+});
+
+test('the Google title and description match the heading', async () => {
+  global.fetch = jest.fn(() => new Promise(() => {}));
+  show('culture', { authToken: null });
+  await waitFor(() => expect(document.querySelector('meta[name="description"]')).not.toBeNull());
+  expect(document.title).toBe('The Duma | Dallas Nightlife, Bars, Restaurants & Activities');
+  expect(document.querySelector('meta[name="description"]').getAttribute('content')).toBe('Nightlife, bar, restaurant, and activity reviews across Dallas, Austin, Fort Worth, and Addison — cover charges, dress codes, music, and local vibes.');
 });

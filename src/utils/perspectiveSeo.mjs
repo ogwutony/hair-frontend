@@ -525,26 +525,17 @@ export const postBreadcrumbJsonLd = (seo, hub) => JSON.stringify(breadcrumbs([
 ])).replace(/</g, '\\u003c');
 
 // ---- Store link ---------------------------------------------------------------------
-/**
- * A themajorities.com link tagged so GA4 counts the visit as coming from the Duma:
- * utm_source=duma, utm_medium=referral, utm_campaign = which link (store_callout, header…),
- * utm_content = where it was clicked (a city or hub, e.g. bishop-arts), when known.
- */
-export function withDumaUtm(url, campaign, content) {
-  const u = new URL(url, 'https://themajorities.com');
-  u.searchParams.set('utm_source', 'duma');
-  u.searchParams.set('utm_medium', 'referral');
-  u.searchParams.set('utm_campaign', campaign);
-  const tag = content ? slugify(String(content), 60) : '';
-  if (tag) u.searchParams.set('utm_content', tag);
-  return u.href;
-}
+// Duma → store links are NOT utm-tagged: this site and themajorities.com share one GA4
+// property with cross-domain measurement, and a utm tag on a link between them starts a new
+// session credited to "duma / referral", taking the credit away from the real source (e.g.
+// Google organic). Clicks are counted with the duma_store_click event instead (utils/pixels.js).
+
+/** "Bishop Arts" → "bishop-arts", for the duma_where parameter of duma_store_click. */
+export const dumaWhereTag = (where) => (where ? slugify(String(where), 60) : '');
 
 // Small callout from going-out pages to the travel-size bundle on the store.
 export const STORE_CALLOUT = {
   href: 'https://themajorities.com/products/the-majorities-3-bottle-hair-routine-bundle-individual-bottles',
-  // The link to use on a page: tagged with the city / hub it was clicked from
-  hrefFor: (where) => withDumaUtm(STORE_CALLOUT.href, 'store_callout', where),
   linkText: '3-Bottle Hair Routine Bundle',
   lead: (where) => `Heading out${where ? ` in ${where}` : ''}? Keep your look fresh with our`,
   tail: ' — shampoo, conditioner and hair oil in 100 ml travel sizes that fit in a clutch or carry-on.',

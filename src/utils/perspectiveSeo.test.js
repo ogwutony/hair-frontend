@@ -1,7 +1,7 @@
 import {
   dumaHubs, hubsForPost, idFromParam, neighborhoodOf, normalizeRating, parseVenueLocation, perspectiveLinkText,
   perspectivePath, perspectiveSeo, placeLabel, practicalFacts, relatedPerspectives, reviewDescription, slugify,
-  STORE_CALLOUT, hubGuide, isThinPerspective, practicalFaq, practicalRows, verdictSentence, withDumaUtm,
+  STORE_CALLOUT, dumaWhereTag, hubGuide, isThinPerspective, practicalFaq, practicalRows, verdictSentence,
 } from './perspectiveSeo.mjs';
 
 describe('parseVenueLocation', () => {
@@ -282,11 +282,12 @@ describe('review search descriptions', () => {
 });
 
 describe('Duma → store links', () => {
-  test('carry utm tags naming the link and where it was clicked', () => {
-    const u = new URL(withDumaUtm('https://themajorities.com/collections/hair-care', 'header'));
-    expect(Object.fromEntries(u.searchParams)).toEqual({ utm_source: 'duma', utm_medium: 'referral', utm_campaign: 'header' });
-    expect(new URL(STORE_CALLOUT.hrefFor('Bishop Arts')).searchParams.get('utm_content')).toBe('bishop-arts');
-    expect(STORE_CALLOUT.hrefFor('Dallas')).toMatch(/^https:\/\/themajorities\.com\/products\/the-majorities-3-bottle-hair-routine-bundle/);
+  // Same GA4 property on both sites: a utm tag would restart the session as "duma / referral"
+  test('are plain links, with no utm tags', () => {
+    expect(STORE_CALLOUT.href).toBe('https://themajorities.com/products/the-majorities-3-bottle-hair-routine-bundle-individual-bottles');
+    expect(STORE_CALLOUT.href).not.toMatch(/utm_/);
+    expect(dumaWhereTag('Bishop Arts')).toBe('bishop-arts');
+    expect(dumaWhereTag('')).toBe('');
   });
 });
 

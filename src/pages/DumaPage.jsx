@@ -76,17 +76,12 @@ const searchSuggestions = (items, query) => {
 // buttons, a quiet filter row and a borderless 4-column grid.
 const DUMA_PAGE_CSS = `
 .duma-page { color:#000; }
-.duma-hero { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.1fr); gap:48px; align-items:center; margin:0 0 56px; }
+.duma-hero { margin:0 0 56px; }
 .duma-eyebrow { margin:0 0 14px; font-size:12px; text-transform:uppercase; letter-spacing:.2em; color:#333; }
 .duma-hero h1 { margin:0 0 14px; font-size:44px; line-height:1.08; font-weight:700; letter-spacing:-.02em; color:#000; }
 .duma-sub { margin:0 0 28px; font-size:16px; line-height:1.5; color:#555; max-width:440px; }
 .duma-pill { display:inline-block; background:#000; color:#fff; border-radius:999px; padding:14px 28px; font-size:14px; font-weight:600; text-decoration:none; }
 .duma-pill:hover { opacity:.85; }
-.duma-hero-photos { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
-.duma-hero-photos a { display:block; aspect-ratio:5/4; overflow:hidden; border-radius:8px; background:#f5f5f5; }
-.duma-hero-photos.n3 a:first-child { grid-row:span 2; aspect-ratio:auto; }
-.duma-hero-photos.n1 { grid-template-columns:1fr; }
-.duma-hero-photos img { width:100%; height:100%; object-fit:cover; display:block; }
 .duma-tabs { display:flex; gap:24px; border-bottom:1px solid #eee; margin:0 0 28px; }
 .duma-tabs button { background:none; border:0; border-bottom:2px solid transparent; padding:10px 0; margin-bottom:-1px; font:inherit; font-size:14px; color:#666; cursor:pointer; }
 .duma-tabs button[aria-pressed="true"] { color:#000; border-bottom-color:#000; font-weight:600; }
@@ -105,10 +100,8 @@ const DUMA_PAGE_CSS = `
 .duma-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:40px 24px; }
 @media(max-width:1000px) { .duma-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } }
 @media(max-width:760px) {
-  .duma-hero { grid-template-columns:1fr; gap:28px; margin-bottom:40px; }
+  .duma-hero { margin-bottom:40px; }
   .duma-hero h1 { font-size:32px; }
-  /* No photo collage on phones: the reviews grid right below already shows the pictures */
-  .duma-hero-photos { display:none; }
   .duma-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:28px 14px; }
   .duma-explore-controls { gap:16px; }
 }
@@ -636,9 +629,6 @@ const culturalItems = (isCultureView ? views[activeView] : [])
   .filter(item => matchesSearch(item, searchQuery))
   .filter(item => cultureSection !== 'All' || spotSets.every(set => set.has(String(item._id || item.id))))
   .sort((a, b) => (cultureSection === 'All' && spotSort === 'rating' ? ratingOf(b) - ratingOf(a) : 0) || (cultureSection === 'All' ? timeOf(b) - timeOf(a) : 0));
-// Hero photos: the best-rated, newest venue posts that have a picture
-const heroPicks = [...views.Culture].filter(item => cardImage(item))
-  .sort((a, b) => (ratingOf(b) - ratingOf(a)) || (timeOf(b) - timeOf(a))).slice(0, 4);
 const recommendationItems = views.Recommendations.filter(item => matchesSearch(item, searchQuery));
 const partnerTabCategory = activeSection === 'Economics' ? ECONOMICS_PARTNER_TABS[economicsSection] : null;
 const partnerItems = partnerTabCategory ? views[economicsSection].filter(item => matchesSearch(item, searchQuery)) : [];
@@ -687,13 +677,6 @@ setSocialFeedUnavailable(false);
 <p className="duma-sub">Honest takes from people who went — cover, dress code, music and the vibe.</p>
 <Link to={authToken ? '/culture' : '/login'} className="duma-pill">Write a review</Link>
 </div>
-{heroPicks.length > 0 && (
-<div className={`duma-hero-photos n${heroPicks.length}`} aria-hidden="true">
-{heroPicks.map(item => { const img = cardImage(item, 720); return (
-<Link key={item._id || item.id} to={perspectivePath(item)} tabIndex={-1}><img src={img.src} alt="" style={{ objectPosition: img.position }} onError={e => { e.currentTarget.style.visibility = 'hidden'; }} /></Link>
-); })}
-</div>
-)}
 </section>
 {/* Members see more than one section; visitors only have the reviews, so no tabs for them */}
 {visibleSections.length > 1 && (

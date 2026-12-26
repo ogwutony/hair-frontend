@@ -16,6 +16,7 @@ import { EditDumaPostModal } from '../components/EditDumaPostModal';
 import { ImageLightbox, sizedImageUrl } from '../components/ImageLightbox';
 import { useModeration } from '../utils/moderation';
 import { isPersistedDumaId, fetchDumaFeed } from '../utils/dumaApi';
+import { serverHtmlFor } from '../utils/serverHtml';
 import { focusPosition, getFocus, isVideoMediaUrl, stripFocus } from '../utils/mediaFocus';
 import { cardImage, dumaHubs, isNightlifePost, perspectivePath } from '../utils/perspectiveSeo.mjs';
 import { DumaDirectory, ReviewCard, StoreCallout, isPublicPerspective } from '../components/DumaSeoLinks';
@@ -619,6 +620,8 @@ const visibleCultureSubsections = CULTURE_SUBSECTIONS.filter(sub => (!economicsL
 const cultureSubCount = sub => (economicsLocked && MEMBERS_ONLY_CULTURE.includes(sub) ? '🔒' : dumaLoading ? '…' : dumaError ? '—' : views[CULTURE_VIEWS[sub]].length);
 // Lower-case name of what is loading or failed, e.g. "affiliate posts"
 const activeViewName = (activeSection === 'Economics' ? economicsSection : cultureSection === 'All' ? 'Culture' : cultureSection).toLowerCase();
+// The review grid the server sent, until the live feed replaces it (signed-out visitors and crawlers)
+const serverFeed = !authToken && isCultureView && cultureSection === 'All' && (dumaLoading || dumaError) ? serverHtmlFor('/duma', '[data-server-feed]') : null;
 const suggestions = searchSuggestions(views[activeView], searchQuery);
 const hubIds = slug => new Set(((hubs.find(h => h.slug === slug) || {}).items || []).map(i => String(i._id || i.id)));
 const spotSets = Object.values(spotFilter).filter(Boolean).map(hubIds);
@@ -702,7 +705,7 @@ return (
 <option value="rating">Sort: Top rated</option>
 </select>
 )}
-<span className="duma-count">{dumaLoading ? '' : `${culturalItems.length} ${culturalItems.length === 1 ? 'spot' : 'spots'}`}</span>
+<span className="duma-count">{dumaLoading || dumaError ? '' : `${culturalItems.length} ${culturalItems.length === 1 ? 'spot' : 'spots'}`}</span>
 <button type="button" className="duma-search-toggle" aria-label="Search" aria-expanded={searchShown || !!searchQuery} onClick={() => { setSearchShown(v => !v); setTimeout(() => searchRef.current?.focus(), 0); }}>
 <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></svg>
 </button>
@@ -777,6 +780,7 @@ if (event.key === 'Enter') { event.preventDefault(); if (searchOpen && suggestio
 <p>We couldn't load {activeViewName}. {activeError}</p>
 <button type="button" onClick={() => activeView === 'Marketplace' ? setMarketplaceRetry(value => value + 1) : setDumaRetry(value => value + 1)}>Try again</button>
 </div>}
+{serverFeed && <div dangerouslySetInnerHTML={{ __html: serverFeed }} />}
 <style>{`.duma-feed-spinner { display:inline-block; width:16px; height:16px; margin-right:6px; border:2px solid #ddd; border-top-color:#222; border-radius:50%; animation:duma-feed-spin .8s linear infinite; vertical-align:middle; } @keyframes duma-feed-spin { to { transform:rotate(360deg); } } @media(prefers-reduced-motion:reduce) { .duma-feed-spinner { animation:none; } }`}</style>
 {!(activeSection === 'Economics' && economicsLocked) && !cultureLocked && !activeLoading && !activeError && searchQuery.trim() && <div role="status" aria-live="polite" style={{ marginBottom:16, color:'#555' }}>{resultCount ? `${resultCount} matching ${resultCount === 1 ? 'post' : 'posts'} in ${viewLabel}.` : 'No matching posts. Try another name, keyword, city, ZIP code, or address.'} <button type="button" onClick={() => { setSearchQuery(''); setSearchOpen(false); searchRef.current?.focus(); }}>Clear search</button></div>}
 

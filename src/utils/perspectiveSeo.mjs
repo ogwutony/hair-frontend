@@ -435,6 +435,58 @@ export function dumaHubs(posts) {
   return hubs.sort((a, b) => (order[a.kind] - order[b.kind]) || (b.items.length - a.items.length) || a.name.localeCompare(b.name));
 }
 
+// ---- Old and shortened Duma addresses ---------------------------------------------
+// Posts removed as duplicates → the id of the post that replaced them.
+export const REPLACED_POSTS = {
+  '6b16d0cdbb5ae3a7bde3c8f8': '6b15c3702bba8aa7be349902', // second Cash Cow review
+};
+
+// Other names a hub answers to: "bishop-arts-dallas", "uptown", "dallas-tx", "weeknights-in-dallas"
+const hubAliases = (hub) => {
+  if (hub.kind === 'city') return [`${hub.slug}-tx`, `${hub.slug}-texas`];
+  if (hub.kind === 'area') {
+    const city = cityHubSlug(hub.city);
+    return [`${hub.slug}-${city}`, `${hub.slug}-in-${city}`, slugify(hub.name), hub.slug.replace(new RegExp(`-${city}$`), '')];
+  }
+  const cities = [...new Set(hub.items.map(i => cityHubSlug(parseVenueLocation(i.location).city)))];
+  return cities.flatMap(c => [`${hub.slug}-in-${c}`, `${hub.slug}-${c}`]);
+};
+
+/**
+ * The live path for a /duma address that isn't a page itself, or null when nothing matches
+ * (api/render.js answers 301 or 404). Always the final URL, so a redirect is a single hop:
+ *   a removed duplicate            → the review that replaced it
+ *   /duma/neighborhood/<hub>       → /duma/<hub>
+ *   /duma/<hub>-<city>             → /duma/<hub>
+ *   /duma/<review slug, no id>     → the review
+ */
+export function dumaRedirect(path, posts) {
+  const parts = String(path || '').toLowerCase().split('/').filter(Boolean);
+  if (parts[0] !== 'duma' || parts.length < 2 || parts.length > 3) return null;
+  if (parts.length === 3 && !/^(neighborhoods?|areas?|city|cities|topics?|vibes?|hubs?)$/.test(parts[1])) return null;
+  const slug = parts[parts.length - 1];
+
+  const id = idFromParam(slug);
+  if (id) {
+    const post = (posts || []).find(p => itemKey(p) === (REPLACED_POSTS[id] || id));
+    return post ? perspectivePath(post) : null;
+  }
+
+  const hubs = dumaHubs(posts);
+  const exact = hubs.find(h => h.slug === slug);
+  if (exact) return exact.path;
+  const named = hubs.filter(h => hubAliases(h).includes(slug));
+  if (named.length) return named.length === 1 ? named[0].path : null; // "downtown" could be Dallas or Austin
+
+  const matches = (posts || []).filter((p) => {
+    const words = perspectivePath(p).slice('/duma/'.length, -25); // without "-<id>"
+    return words && (words === slug || words === `${slug}-review`);
+  });
+  // Several reviews of one venue: the full one first, then the newest
+  matches.sort((a, b) => (isThinPerspective(a) - isThinPerspective(b)) || ((validDate(b.createdAt) || 0) - (validDate(a.createdAt) || 0)));
+  return matches.length ? perspectivePath(matches[0]) : null;
+}
+
 // Hand-written openings for the core hubs (plan step 4). General, checkable facts about the
 // place or scene only — anything about a specific venue comes from the reviews themselves.
 export const HUB_EDITORIAL = {

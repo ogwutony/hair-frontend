@@ -9,9 +9,10 @@ import { CredentialHeader } from '../components/CredentialHeader';
 import { GuestSubmissionPrompt } from '../components/GuestSubmissionPrompt';
 import { AddressLink } from '../components/AddressLink';
 import { StarRatingDisplay } from '../components/StarRating';
-import { BACKEND_URL } from '../utils/constants';
 import { getRankTitle, normalizeMediaVideoUrl } from '../utils/helpers';
+import { fetchDumaFeed } from '../utils/dumaApi';
 import { isVideoMediaUrl, stripFocus } from '../utils/mediaFocus';
+import { serverHtmlFor } from '../utils/serverHtml';
 import { clip, dumaHubs, hubsForPost, idFromParam, mediaStill, perspectiveSeo, postBreadcrumbJsonLd, relatedPerspectives } from '../utils/perspectiveSeo.mjs';
 import { BeforeYouGo, DumaDirectory, PracticalFaq, StoreCallout, isPublicPerspective } from '../components/DumaSeoLinks';
 import { PostComments, PostVotes, ShareButtons } from '../components/PostComments';
@@ -23,35 +24,49 @@ export const PerspectiveDetailPage = ({ authToken, userEmail, onAddPoints }) => 
   const hubSlug = id ? null : String(param || '').toLowerCase();
   const [item, setItem] = useState(null);
   const [others, setOthers] = useState([]);
-  const [status, setStatus] = useState('loading');
+  const [status, setStatus] = useState('loading'); // loading | ready | missing | error
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    let cancelled = false;
+    const controller = new AbortController();
     setStatus('loading');
-    fetch(`${BACKEND_URL}/api/duma`)
-      .then(r => r.json())
+    fetchDumaFeed('/api/duma', { signal: controller.signal })
       .then(data => {
-        if (cancelled) return;
-        const publicPosts = Array.isArray(data) ? data.filter(isPublicPerspective) : [];
-        const found = id && Array.isArray(data) ? data.find(d => String(d._id || d.id) === String(id)) : null;
+        if (controller.signal.aborted) return;
+        // An empty feed is a backend problem, not proof that this post was deleted
+        if (!data.length) throw new Error('The feed came back empty.');
+        const publicPosts = data.filter(isPublicPerspective);
+        const found = id ? data.find(d => String(d._id || d.id) === String(id)) : null;
         setItem(found || null);
         setOthers(publicPosts);
         setStatus(found || (hubSlug && dumaHubs(publicPosts).some(h => h.slug === hubSlug)) ? 'ready' : 'missing');
       })
-      .catch(() => { if (!cancelled) setStatus('error'); });
-    return () => { cancelled = true; };
-  }, [id, hubSlug]);
+      .catch(() => { if (!controller.signal.aborted) setStatus('error'); });
+    return () => controller.abort();
+  }, [id, hubSlug, attempt]);
 
   const wrap = { padding: '40px 20px', maxWidth: '760px', margin: '0 auto' };
 
-  if (status === 'loading') return <div style={wrap}><p style={{ color: '#888' }}>Loading…</p></div>;
+  // The server already sent this page's text: keep it on screen while the live copy loads, and if
+  // it can't load. Never noindex here — only 'missing' (the feed loaded without this page) may.
+  if (status === 'loading' || status === 'error') {
+    const serverHtml = serverHtmlFor(`/duma/${param}`);
+    const retry = status === 'error' && (
+      <p role="alert" style={{ ...wrap, padding: '20px', fontSize: '14px', color: '#555' }}>
+        {serverHtml ? 'Votes, comments and videos couldn’t load.' : 'We couldn’t load this page.'}{' '}
+        <button type="button" onClick={() => setAttempt(n => n + 1)}>Try again</button>
+      </p>
+    );
+    if (serverHtml) return <>{retry}<div dangerouslySetInnerHTML={{ __html: serverHtml }} /></>;
+    return retry || <div style={wrap}><p style={{ color: '#888' }}>Loading…</p></div>;
+  }
   const hubs = status === 'ready' ? dumaHubs(others) : [];
   if (status === 'ready' && hubSlug) return <DumaHubPage hub={hubs.find(h => h.slug === hubSlug)} hubs={hubs} />;
   if (status !== 'ready') {
     return (
       <div style={wrap}>
         <Helmet><title>Page not found | The Majorities</title><meta name="robots" content="noindex" /></Helmet>
-        <h1 style={{ fontSize: '24px' }}>{status === 'missing' ? 'This page isn’t available' : 'We couldn’t load this page'}</h1>
+        <h1 style={{ fontSize: '24px' }}>This page isn’t available</h1>
         <p><Link to="/duma">Browse the Duma</Link></p>
       </div>
     );

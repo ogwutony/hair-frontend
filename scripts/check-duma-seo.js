@@ -60,7 +60,10 @@ function report(name, total, problems) {
 
   const reviews = urls.filter(u => /-[a-f0-9]{24}$/.test(u));
   const hubs = urls.filter(u => u.startsWith(`${SITE}/duma/`) && !reviews.includes(u));
-  const survivor = reviews.find(u => u.endsWith('6b15c3702bba8aa7be349902'));
+  const removed = [ // deleted duplicates → the review that replaced them
+    ['cash-cow-fort-worth-review-6b16d0cdbb5ae3a7bde3c8f8', '6b15c3702bba8aa7be349902'],
+    ['round-two-fort-worth-review-6b16f2b79b0f8c3e63ecbd0e', '6ad2a3e9ef2e8ceda3d3f5ab'],
+  ].map(([from, id]) => [`${SITE}/duma/${from}`, reviews.find(u => u.endsWith(id))]).filter(([, to]) => to);
   const variants = [
     ...reviews.flatMap(u => [
       [`${SITE}/duma/${u.slice(-24)}`, u],
@@ -70,7 +73,7 @@ function report(name, total, problems) {
     ...hubs.flatMap(u => [[`${u}/`, u], [u.replace('/duma/', '/duma/neighborhood/'), u]]),
     [`${SITE}/duma/`, `${SITE}/duma`],
     [`${SITE}/duma/neighborhood/bishop-arts-dallas`, `${SITE}/duma/bishop-arts`],
-    ...(survivor ? [[`${SITE}/duma/cash-cow-fort-worth-review-6b16d0cdbb5ae3a7bde3c8f8`, survivor]] : []),
+    ...removed,
   ];
   const hops = await pool(variants, ([from]) => get(from));
   report('old and shortened addresses are one 301 to the live page', variants.length, variants.map(([from, to], i) => (hops[i].status === 301 && hops[i].location === to

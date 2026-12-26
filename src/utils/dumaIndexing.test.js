@@ -15,6 +15,7 @@ const FEED = [
   post('6aca737c1cd145f4f6e6acb6', 'Hi Dallas, 2026 Commerce St, Dallas, TX 75201, USA', long('Hookah and Afrobeats on a Thursday. The hookah is good.'), { editedAt: '2026-12-22T09:00:00.000Z' }),
   post('6ac2b4929693161492ed79a1', 'Catbird, 1401 Elm St, Dallas, TX 75202, USA', long('Rooftop cocktails, hookah, more hookah.')),
   post('6b15c3702bba8aa7be349902', 'Cash Cow, 402 North Good-Latimer Expy, Dallas, TX 75204, USA', long('Country music.')),
+  post('6ad2a3e9ef2e8ceda3d3f5ab', 'Round Two, 821 W Davis St, Dallas, TX 75208, USA', long('Bar arcade.')),
   post('6ac3ca759693161492ed8587', 'Nowhere, 2826 Elm St, Dallas, TX 75226, USA', long('House music.')),
   post('6b2e9d90cf1d2fe6f510a710', 'Tipsy Elf, 200 N Bishop Ave Ste 113, Dallas, TX 75208', long('Christmas pop-up.')),
   post('6ac00337aa1c0ef6a4c78fc1', 'Casablanca, 200 N Bishop Ave, Dallas, TX 75208, USA', long('Patio night.')),
@@ -59,7 +60,7 @@ const sitemapUrls = async () => {
 
 test('every sitemap URL is a 200, its own canonical, and indexable', async () => {
   const urls = await sitemapUrls();
-  expect(urls.filter(u => /-[a-f0-9]{24}$/.test(u))).toHaveLength(8); // every full review, not the thin one
+  expect(urls.filter(u => /-[a-f0-9]{24}$/.test(u))).toHaveLength(9); // every full review, not the thin one
   expect(urls).toContain(`${SITE}/duma/bishop-arts`);
   for (const url of urls) {
     const page = await get(url.slice(SITE.length));
@@ -90,6 +91,7 @@ test.each([
   ['slug without the id, capitals and a trailing slash', '/duma/Hi-Dallas-Downtown-Dallas/', HI],
   ['review URL with capitals and a trailing slash', `/duma/HI-DALLAS${HI.slice(15)}/`, HI],
   ['removed duplicate', '/duma/cash-cow-fort-worth-review-6b16d0cdbb5ae3a7bde3c8f8', '/duma/cash-cow-deep-ellum-dallas-review-6b15c3702bba8aa7be349902'],
+  ['removed duplicate, wrong city', '/duma/round-two-fort-worth-review-6b16f2b79b0f8c3e63ecbd0e', '/duma/round-two-bishop-arts-dallas-review-6ad2a3e9ef2e8ceda3d3f5ab'],
   ['hub under /neighborhood/', '/duma/neighborhood/bishop-arts-dallas', '/duma/bishop-arts'],
   ['hub with its city', '/duma/bishop-arts-dallas', '/duma/bishop-arts'],
   ['topic with a city', '/duma/hookah-lounges-in-dallas', '/duma/hookah-lounges'],

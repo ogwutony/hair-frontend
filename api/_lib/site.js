@@ -50,7 +50,8 @@ async function fetchDuma() {
     const r = await fetch(`${BACKEND_URL}/api/duma`, { signal: AbortSignal.timeout(API_TIMEOUT_MS), headers: { Accept: 'application/json' } });
     if (!r.ok) throw new Error(`status ${r.status}`);
     const data = await r.json();
-    if (!Array.isArray(data)) throw new Error('unexpected payload');
+    // An empty feed is a backend problem, not "every review was deleted": don't 404 the whole site over it
+    if (!Array.isArray(data) || !data.length) throw new Error('unexpected payload');
     dumaCache = { at: Date.now(), items: data };
     return data;
   } catch (err) {
@@ -75,14 +76,16 @@ const authorName = (item) => {
   return e.includes('@') ? e.split('@')[0] : (e || 'A community member');
 };
 
+// Last real change to a post (the backend stamps editedAt when it is edited)
 const itemDate = (item) => {
-  const d = new Date(item.updatedAt || item.createdAt || 0);
+  const d = new Date(item.updatedAt || item.editedAt || item.createdAt || 0);
   return Number.isNaN(d.getTime()) || d.getTime() === 0 ? null : d;
 };
 
 // ---- Public URL list (sitemap.xml + IndexNow) --------------------------------
+// No "/": the home page's canonical is the store (https://themajorities.com/), and a sitemap
+// should only list URLs that are their own canonical.
 const STATIC_PAGES = [
-  { loc: '/', changefreq: 'daily', priority: '1.0' },
   { loc: '/duma', changefreq: 'hourly', priority: '0.9' },
   { loc: '/about', changefreq: 'monthly', priority: '0.7' },
   { loc: '/guidelines', changefreq: 'monthly', priority: '0.5' },

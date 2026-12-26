@@ -44,7 +44,8 @@ const DUMA_SITE_JSONLD = JSON.stringify({
 }).replace(/</g, '\\u003c');
 
 // Only the production host may be indexed. Staging and preview deployments of this app
-// (e.g. *.vercel.app) answer with X-Robots-Tag: noindex, so they can't compete with it in search.
+// (e.g. *.vercel.app) answer with X-Robots-Tag: noindex, nofollow, so they can't compete with it
+// in search. robots.txt must keep allowing them to be crawled, or Google never sees the header.
 const PRODUCTION_HOST = new URL(SITE).host;
 const isProductionHost = (host) => String(host || '').split(':')[0].toLowerCase() === PRODUCTION_HOST;
 
@@ -127,7 +128,8 @@ async function dumaPage({ perspectivesOnly }) {
 <a href="/login" style="display:inline-block;background:#000;color:#fff;border-radius:999px;padding:14px 28px;font-weight:600;text-decoration:none">Write a review</a></div>
 </section>`;
   body += perspectives.length
-    ? `<section><h2 style="font-size:22px;font-weight:600;letter-spacing:-.02em;margin:0 0 20px">Explore the spots</h2>${gridHtml(perspectives.map(i => gridCardHtml(i, seoLib)))}</section>`
+    // data-server-feed: DumaPage.jsx keeps this grid on screen until the live feed loads
+    ? `<section><h2 style="font-size:22px;font-weight:600;letter-spacing:-.02em;margin:0 0 20px">Explore the spots</h2><div data-server-feed>${gridHtml(perspectives.map(i => gridCardHtml(i, seoLib)))}</div></section>`
     : '<p>Reviews from our community are loading. <a href="/about">Learn about The Majorities</a>.</p>';
   if (!perspectivesOnly) body += storeCalloutHtml(seoLib, 'Dallas');
   body += directoryHtml(hubs);
@@ -169,12 +171,25 @@ ${directoryHtml(hubs, { exclude: hub.slug })}`;
   };
 }
 
+// Old or shortened /duma addresses (dumaRedirect in perspectiveSeo.mjs) → one 301, or null
+async function aliasPage(path) {
+  const items = await fetchDuma();
+  if (!items) return { status: 503, noCache: true, duma: true, title: 'The Duma | The Majorities', description: DUMA_DESC, html: wrap('<p>Loading reviews…</p><p><a href="/duma">Browse the Duma</a></p>') };
+  const { dumaRedirect } = await loadPerspectiveSeo();
+  const to = dumaRedirect(path, publicPerspectives(items));
+  return to ? { redirect: to } : null;
+}
+
 async function perspectivePage(id, requestedPath) {
   const items = await fetchDuma();
   // Backend unreachable (e.g. Render cold start): answer 503 + no-store so Google retries later
   // instead of indexing and caching a placeholder page.
   if (!items) return { status: 503, noCache: true, duma: true, title: 'Perspective | The Majorities', description: DUMA_DESC, canonical: `/duma/${id}`, html: wrap('<p>Loading perspective…</p><p><a href="/duma">Browse the Duma</a></p>') };
   const item = publicPerspectives(items).find(i => itemId(i) === id);
+  if (!item) {
+    const replacement = await aliasPage(requestedPath);
+    if (replacement) return replacement;
+  }
   if (!item) return { status: 404, noindex: true, title: 'Perspective not found | The Majorities', description: DEFAULT_DESC, html: wrap('<h1>This perspective isn’t available</h1><p><a href="/duma">Browse the Duma</a></p>'), ttl: 60 };
   const seoLib = await loadPerspectiveSeo();
   const { perspectiveSeo, relatedPerspectives, dumaHubs, hubsForPost, postBreadcrumbJsonLd } = seoLib;
@@ -235,6 +250,8 @@ const FALLBACK_TITLES = {
   '/recommend': 'Recommend a Product | The Majorities', '/partner': 'Partner With Us | The Majorities',
 };
 
+const DUMA_NOT_FOUND = { status: 404, noindex: true, title: 'Page not found | The Majorities', html: wrap('<h1>This page isn’t available</h1><p><a href="/duma">Browse the Duma</a></p>'), ttl: 300 };
+
 function applyHead(shell, page) {
   let html = shell;
   const setMeta = (attr, key, value) => {
@@ -269,14 +286,24 @@ function applyHead(shell, page) {
   return html;
 }
 
+// Query parameters carried over a redirect: working ones (?view=Affiliates), never tracking tags
+const TRACKING_PARAM = /^(utm_\w+|gclid|gbraid|wbraid|dclid|fbclid|ttclid|msclkid|igshid|igsh|srsltid|_gl|_ga)$/i;
+const keptQuery = (params) => {
+  const kept = [...params].filter(([k]) => k !== 'path' && !TRACKING_PARAM.test(k));
+  return kept.length ? `?${new URLSearchParams(kept)}` : '';
+};
+
 module.exports = async (req, res) => {
   const host = req.headers['x-forwarded-host'] || req.headers.host;
-  let route = '/';
+  let requested = '/';
+  let query = '';
   try {
-    const q = new URL(req.url, 'http://x').searchParams.get('path');
-    route = decodeURIComponent(q || '/');
+    const params = new URL(req.url, 'http://x').searchParams;
+    requested = decodeURIComponent(params.get('path') || '/');
+    query = keptQuery(params);
   } catch { /* keep "/" */ }
-  route = `/${route.replace(/^\/+/, '')}`.replace(/\/+$/, '') || '/';
+  requested = `/${requested.replace(/^\/+/, '')}`; // as typed: may have capitals or a trailing slash
+  const route = requested.replace(/\/+$/, '') || '/';
   const key = route.toLowerCase();
 
   const shell = await readBuildFile('app-shell.html', host);
@@ -291,14 +318,19 @@ module.exports = async (req, res) => {
       // /duma/<slug>-<id> is a post (a bare /duma/<id> redirects to its slug); anything else is a hub
       const { idFromParam } = await loadPerspectiveSeo();
       const id = idFromParam(key.split('/')[2]);
-      if (id && isPublicId(id)) page = await perspectivePage(id, key);
-      else page = (await hubPage(key.split('/')[2])) || { status: 404, noindex: true, title: 'Page not found | The Majorities', html: wrap('<h1>This page isn’t available</h1><p><a href="/duma">Browse the Duma</a></p>'), ttl: 300 };
+      if (id && isPublicId(id)) page = await perspectivePage(id, requested);
+      else page = (await hubPage(key.split('/')[2])) || (await aliasPage(key)) || DUMA_NOT_FOUND;
+    } else if (key.startsWith('/duma/')) {
+      page = (await aliasPage(key)) || DUMA_NOT_FOUND;
     } else {
       page = await staticPage(key, host);
       if (page && !page.title) page.title = FALLBACK_TITLES[key];
       if (!page && FALLBACK_TITLES[key]) page = { title: FALLBACK_TITLES[key], description: DEFAULT_DESC, canonical: key === '/termsofservice' ? '/TermsofService' : key, ttl: 300 };
       if (!page) page = { status: 404, noindex: true, title: 'Page not found | The Majorities', ttl: 300 };
     }
+    // One URL per page: capitals, a trailing slash or an old name (/legislature) → 301 to the
+    // canonical path. /perspectives is a page of its own that names /duma as the original.
+    if (page.canonical && !page.status && key !== '/perspectives' && requested !== page.canonical) page = { redirect: page.canonical };
   } catch (err) {
     console.error('[prerender] failed for', route, err);
     page = { ttl: 30 }; // plain shell — the React app still works
@@ -306,7 +338,7 @@ module.exports = async (req, res) => {
 
   if (page.redirect) {
     res.statusCode = 301;
-    res.setHeader('Location', page.redirect);
+    res.setHeader('Location', page.redirect + query);
     res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=3600');
     res.end();
     return;
@@ -316,7 +348,8 @@ module.exports = async (req, res) => {
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('Cache-Control', page.noCache ? 'no-store' : `public, max-age=0, s-maxage=${page.ttl || 300}, stale-while-revalidate=86400`);
   if (page.status === 503) res.setHeader('Retry-After', '120');
-  if (page.noindex || !isProductionHost(host)) res.setHeader('X-Robots-Tag', 'noindex');
+  if (!isProductionHost(host)) res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+  else if (page.noindex) res.setHeader('X-Robots-Tag', 'noindex');
   res.end(applyHead(shell, page));
 };
 

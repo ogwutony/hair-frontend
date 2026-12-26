@@ -5,6 +5,7 @@ import './index.css';
 import App from './App';
 import reportWebVitals from './reportWebVitals';
 import { initPixels } from './utils/pixels';
+import { keepServerHtml } from './utils/serverHtml';
 
 // Google tag (gtag.js): GA4 + Google Ads. The base tag for G-L8CGJM8J4P +
 // AW-18546161324 is installed statically in public/index.html so Google Ads
@@ -62,6 +63,7 @@ if (hasStaticGoogleTag) {
 
 initPixels();
 
+keepServerHtml();
 const root = ReactDOM.createRoot(document.getElementById('root'));
 root.render(
   <React.StrictMode>

@@ -439,6 +439,7 @@ export function dumaHubs(posts) {
 // Posts removed as duplicates → the id of the post that replaced them.
 export const REPLACED_POSTS = {
   '6b16d0cdbb5ae3a7bde3c8f8': '6b15c3702bba8aa7be349902', // second Cash Cow review
+  '6b16f2b79b0f8c3e63ecbd0e': '6ad2a3e9ef2e8ceda3d3f5ab', // second Round Two review (its only location is 821 W Davis St)
 };
 
 // Other names a hub answers to: "bishop-arts-dallas", "uptown", "dallas-tx", "weeknights-in-dallas"

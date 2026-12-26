@@ -64,7 +64,7 @@ test('every sitemap URL is a 200, its own canonical, and indexable', async () =>
   for (const url of urls) {
     const page = await get(url.slice(SITE.length));
     expect([url, page.status, canonicalOf(page.body)]).toEqual([url, 200, url]);
-    expect(page.body).toContain(`<meta property="og:url" content="${url}" />`);
+    expect(page.body).toMatch(new RegExp(`<meta property="og:url" content="${url}" ?/>`)); // the built shell is minified
     expect(page.headers['x-robots-tag']).toBeUndefined();
     expect(page.body).not.toMatch(/name="robots"/);
   }

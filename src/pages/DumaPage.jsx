@@ -676,7 +676,7 @@ setSocialFeedUnavailable(false);
 <div className="duma-hero-text">
 <p className="duma-eyebrow">The Duma</p>
 <h1 id="duma-title">Nightlife, Bar, Restaurant, and Activities</h1>
-<Link to={authToken ? '/culture' : '/login'} className="duma-pill">Write a review</Link>
+<Link to={authToken ? '/culture' : '/login'} className="duma-pill">Create a review</Link>
 </div>
 </section>
 {/* Members see more than one section; visitors only have the reviews, so no tabs for them */}

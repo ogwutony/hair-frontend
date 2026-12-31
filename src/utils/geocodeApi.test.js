@@ -37,6 +37,11 @@ test('at a home: the street without its house number, not a business down the ro
   expect(JSON.stringify(results)).not.toContain('436');
 });
 
+test('leaves out venues too far away to be where the user is', async () => {
+  const results = await locate([home(5), cafe(200), cafe(600, 'Far Away Cafe')]);
+  expect(results.map((r) => r.main)).toEqual(['Melba Street', 'Oddfellows', 'Dallas']);
+});
+
 test('skips things nobody is "at", like parking and bus stops', async () => {
   const results = await locate([
     feature(3, { osm_key: 'amenity', osm_value: 'parking', name: 'Lot 7' }),

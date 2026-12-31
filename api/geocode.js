@@ -21,7 +21,7 @@ const TIMEOUT_MS = 6000;
 const MAX_RESULTS = 5;
 
 // Reverse lookups
-const NEARBY_RADIUS_KM = 0.25;  // how far to look for named places
+const NEARBY_METERS = 250;      // how far away a named place can be and still be offered
 const NEARBY_FEATURES = 40;     // map features to read; most are unnamed addresses
 const NEARBY_PLACES = 4;        // named places offered
 const AT_PLACE_METERS = 60;     // a named place this close is the best guess; otherwise the street is
@@ -116,7 +116,7 @@ const nearbyPlaces = (features, lat, lon) => {
     return place && { ...place, kind };
   };
 
-  const venues = near.filter(isVenue);
+  const venues = near.filter((f) => f.meters <= NEARBY_METERS && isVenue(f));
   const places = dedupe(venues.map((f) => make('place', f.properties))).slice(0, NEARBY_PLACES);
 
   const onStreet = near.map((f) => f.properties).find((p) => p.street || (p.osm_key === 'highway' && p.type === 'street'));
@@ -132,7 +132,7 @@ const nearbyPlaces = (features, lat, lon) => {
 
 const reverse = async (lat, lon) => {
   try {
-    const data = await fetchJson(`${PHOTON}/reverse?lat=${lat}&lon=${lon}&radius=${NEARBY_RADIUS_KM}&limit=${NEARBY_FEATURES}&lang=en`);
+    const data = await fetchJson(`${PHOTON}/reverse?lat=${lat}&lon=${lon}&limit=${NEARBY_FEATURES}&lang=en`);
     const results = nearbyPlaces(data.features || [], Number(lat), Number(lon));
     if (results.length) return results;
   } catch (err) {

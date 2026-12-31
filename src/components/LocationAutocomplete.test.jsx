@@ -147,6 +147,52 @@ test('stays a plain text field when no key is set and the proxy is down', async 
   delete global.fetch;
 });
 
+test('the first search still gets suggestions when Google turns the key down', async () => {
+  global.fetch = jest.fn().mockResolvedValue(jsonResponse({ results: [{ id: 'b', main: 'Bishop Arts District', secondary: 'Dallas, Texas', label: 'Bishop Arts District, Dallas, Texas' }] }));
+  const LocationAutocomplete = setup({
+    AutocompleteSuggestion: { fetchAutocompleteSuggestions: jest.fn().mockRejectedValue(new Error('PERMISSION_DENIED')) },
+    Autocomplete: jest.fn(function () { this.addListener = jest.fn(); }),
+  });
+  render(<Harness LocationAutocomplete={LocationAutocomplete} />);
+  const input = screen.getByPlaceholderText('Tag a location...');
+  await act(async () => {});
+
+  await typeAndWait(input, 'Bishop Arts');
+  expect(await screen.findByRole('option', { name: /Bishop Arts District/ })).toBeInTheDocument();
+  // Google reports the rejected key a moment later: the list stays, and isn't looked up twice
+  await act(async () => { window.gm_authFailure(); jest.advanceTimersByTime(2000); });
+  expect(screen.getByRole('option', { name: /Bishop Arts District/ })).toBeInTheDocument();
+  expect(global.fetch).toHaveBeenCalledTimes(1);
+  delete global.fetch;
+});
+
+test('text typed into the classic widget is looked up once Google rejects the key', async () => {
+  global.fetch = jest.fn().mockResolvedValue(jsonResponse({ results: [{ id: 'd', main: 'Deep Ellum', secondary: 'Dallas, Texas', label: 'Deep Ellum, Dallas, Texas' }] }));
+  const LocationAutocomplete = setup({ Autocomplete: jest.fn(function () { this.addListener = jest.fn(); }) }); // no new API: classic from the start
+  render(<Harness LocationAutocomplete={LocationAutocomplete} />);
+  const input = screen.getByPlaceholderText('Tag a location...');
+  await act(async () => {});
+
+  await typeAndWait(input, 'Deep Ellum');
+  expect(global.fetch).not.toHaveBeenCalled();
+  await act(async () => { window.gm_authFailure(); jest.advanceTimersByTime(2000); });
+  expect(await screen.findByRole('option', { name: /Deep Ellum/ })).toBeInTheDocument();
+  delete global.fetch;
+});
+
+test('text typed before Google finishes loading is looked up once it does', async () => {
+  const fetchAutocompleteSuggestions = jest.fn().mockResolvedValue({ suggestions: [{ placePrediction: makePrediction('Dallas', 'TX, USA', {}) }] });
+  let finishLoading;
+  setup({});
+  window.google = { maps: { importLibrary: () => new Promise((resolve) => { finishLoading = resolve; }) } };
+  render(<Harness LocationAutocomplete={Component} />);
+  const input = screen.getByPlaceholderText('Tag a location...');
+  await typeAndWait(input, 'Dallas');
+  expect(screen.queryByRole('option')).toBeNull();
+  await act(async () => { finishLoading({ AutocompleteSuggestion: { fetchAutocompleteSuggestions } }); });
+  expect(await screen.findByRole('option', { name: /Dallas/ })).toBeInTheDocument();
+});
+
 describe('use my current location', () => {
   const realGeo = navigator.geolocation;
   const mockGeo = (impl) => Object.defineProperty(navigator, 'geolocation', { value: { getCurrentPosition: jest.fn(impl) }, configurable: true });
@@ -162,6 +208,47 @@ describe('use my current location', () => {
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: /use my current location/i })); });
     await waitFor(() => expect(screen.getByPlaceholderText('Tag a location...').value).toBe('Deep Ellum, Dallas, Texas, United States'));
     expect(global.fetch).toHaveBeenCalledWith('/api/geocode?lat=32.78&lon=-96.78', expect.anything());
+  });
+
+  const nearby = [
+    { id: 'a', kind: 'place', main: 'Grand Lux Cafe', secondary: 'Dallas, Texas', label: 'Grand Lux Cafe, Dallas, Texas' },
+    { id: 'b', kind: 'place', main: 'Galleria Dallas', secondary: 'Dallas, Texas', label: 'Galleria Dallas, Dallas, Texas' },
+    { id: 'c', kind: 'area', main: 'Dallas', secondary: 'Texas', label: 'Dallas, Texas' },
+  ];
+  const locate = async (position) => {
+    process.env.REACT_APP_GOOGLE_MAPS_API_KEY = '';
+    global.fetch = jest.fn().mockResolvedValue(jsonResponse({ results: nearby }));
+    mockGeo(position);
+    const LocationAutocomplete = setup({});
+    render(<Harness LocationAutocomplete={(props) => <LocationAutocomplete allowCurrentLocation {...props} />} />);
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /use my current location/i })); });
+    return screen.getByPlaceholderText('Tag a location...');
+  };
+
+  test('offers the other places nearby, and hides them once the user types', async () => {
+    let input = await locate((ok) => ok({ coords: { latitude: 32.930712345, longitude: -96.820012345, accuracy: 15 } }));
+    // About 10 m of precision leaves the device, no more
+    expect(global.fetch).toHaveBeenCalledWith('/api/geocode?lat=32.9307&lon=-96.82', expect.anything());
+    expect(input.value).toBe('Grand Lux Cafe, Dallas, Texas');
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Galleria Dallas' })); });
+    input = screen.getByPlaceholderText('Tag a location...');
+    expect(input.value).toBe('Galleria Dallas, Dallas, Texas');
+    expect(screen.getByRole('button', { name: 'Galleria Dallas' })).toHaveAttribute('aria-pressed', 'true');
+    await act(async () => { fireEvent.change(input, { target: { value: 'Somewhere else' } }); });
+    expect(screen.queryByRole('group', { name: 'Places near you' })).toBeNull();
+  });
+
+  test('names only the city when the position is vague', async () => {
+    const input = await locate((ok) => ok({ coords: { latitude: 32.93, longitude: -96.82, accuracy: 5000 } }));
+    expect(input.value).toBe('Dallas, Texas');
+    expect(screen.queryByRole('group', { name: 'Places near you' })).toBeNull();
+  });
+
+  test('settles for an approximate position when a precise one times out', async () => {
+    const input = await locate((ok, fail, options) => (options.enableHighAccuracy
+      ? fail({ code: 3, message: 'timeout' })
+      : ok({ coords: { latitude: 32.93, longitude: -96.82, accuracy: 100 } })));
+    expect(input.value).toBe('Grand Lux Cafe, Dallas, Texas');
   });
 
   test('explains a denied permission', async () => {

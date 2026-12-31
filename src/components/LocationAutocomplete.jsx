@@ -7,7 +7,7 @@
 // rejects it, suggestions come from OpenStreetMap through our own /api/geocode
 // proxy (api/geocode.js), and if that's down too it's still a plain text field.
 // Optionally offers "Use my current location" (browser geolocation + reverse
-// geocoding through the same proxy).
+// geocoding through the same proxy), with the other places nearby to choose from.
 import React, { useEffect, useRef, useState } from 'react';
 
 // Combine the place name (venue, business, landmark) with its address,
@@ -36,6 +36,22 @@ const fetchGeocode = async (params) => {
   const data = await res.json();
   return Array.isArray(data?.results) ? data.results : [];
 };
+
+// Browser location as a promise. Asks for a precise fix (needed to tell one venue from the next)
+// and settles for an approximate one if the device can't get it.
+const getPosition = () => {
+  const request = (options) => new Promise((resolve, reject) => {
+    navigator.geolocation.getCurrentPosition(resolve, reject, options);
+  });
+  return request({ enableHighAccuracy: true, timeout: 10000, maximumAge: 60 * 1000 })
+    .catch((err) => {
+      if (err?.code === 1) throw err; // permission denied: asking again won't help
+      return request({ enableHighAccuracy: false, timeout: 10000, maximumAge: 5 * 60 * 1000 });
+    });
+};
+
+// Fixes vaguer than this (precise location turned off, desktop without GPS) can only name the city
+const PRECISE_ENOUGH_METERS = 500;
 
 const GEO_ERRORS = {
   1: 'Location permission was denied. Allow location access for this site in your browser settings, or type a location instead.',
@@ -110,10 +126,13 @@ export const LocationAutocomplete = ({ value, onChange, placeholder, style, allo
   const classicRef = useRef(null);       // classic Autocomplete instance (fallback only)
   const requestIdRef = useRef(0);        // ignore out-of-order responses
   const debounceRef = useRef(null);
+  const pendingTextRef = useRef('');     // typed text that hasn't been looked up yet
+  const keystrokesRef = useRef(0);       // tells if the user typed while we were locating them
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
 
   const [suggestions, setSuggestions] = useState([]);
+  const [nearby, setNearby] = useState([]); // places found by "Use my current location"
   const [open, setOpen] = useState(false);
   const [activeIdx, setActiveIdx] = useState(-1);
   const [mode, setMode] = useState('loading'); // 'loading' | 'new' | 'classic' | 'osm'
@@ -144,7 +163,7 @@ export const LocationAutocomplete = ({ value, onChange, placeholder, style, allo
     };
     // Google applies its error styling asynchronously, so restore again shortly after
     const onFail = () => {
-      setMode('osm'); setOpen(false); setSuggestions([]);
+      setMode('osm');
       restore(); setTimeout(restore, 300); setTimeout(restore, 1500);
     };
     authFailureListeners.add(onFail);
@@ -155,7 +174,7 @@ export const LocationAutocomplete = ({ value, onChange, placeholder, style, allo
   const attachClassic = (places) => {
     if (classicRef.current || !inputRef.current || !places?.Autocomplete) { if (!classicRef.current) setMode('osm'); return; }
     const ac = classicRef.current = new places.Autocomplete(inputRef.current, { fields: ['formatted_address', 'name'] });
-    ac.addListener('place_changed', () => onChangeRef.current(formatPlaceLabel(ac.getPlace())));
+    ac.addListener('place_changed', () => { pendingTextRef.current = ''; onChangeRef.current(formatPlaceLabel(ac.getPlace())); });
     setMode('classic');
   };
 
@@ -184,13 +203,32 @@ export const LocationAutocomplete = ({ value, onChange, placeholder, style, allo
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [apiKey]);
 
+  // Look up text typed before a source was ready: while Google was loading, or in the classic
+  // widget before Google rejected the key. Otherwise the first search shows nothing until the
+  // next keystroke.
+  useEffect(() => {
+    const text = pendingTextRef.current;
+    if (text && (mode === 'new' || mode === 'osm')) fetchSuggestions(text);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode]);
+
   const showSuggestions = (list) => {
     setSuggestions(list);
     setActiveIdx(-1);
     setOpen(list.length > 0);
   };
 
+  // Forget typed text and any lookup for it, so late results don't open the list again
+  const cancelLookups = () => {
+    clearTimeout(debounceRef.current);
+    pendingTextRef.current = '';
+    requestIdRef.current++;
+    setOpen(false);
+    setSuggestions([]);
+  };
+
   const fetchOsmSuggestions = async (text) => {
+    pendingTextRef.current = '';
     const reqId = ++requestIdRef.current;
     try {
       const results = await fetchGeocode({ q: text });
@@ -212,6 +250,7 @@ export const LocationAutocomplete = ({ value, onChange, placeholder, style, allo
     if (modeRef.current === 'osm') return fetchOsmSuggestions(text);
     const places = placesRef.current;
     if (!places?.AutocompleteSuggestion) return;
+    pendingTextRef.current = '';
     const reqId = ++requestIdRef.current;
     try {
       if (!sessionTokenRef.current && places.AutocompleteSessionToken) {
@@ -238,24 +277,25 @@ export const LocationAutocomplete = ({ value, onChange, placeholder, style, allo
       // Usually means the key doesn't have "Places API (New)" enabled. Try the classic widget.
       console.warn('Places API (New) request failed, trying the classic Places widget:', err);
       useClassicWidget = true;
-      setOpen(false); setSuggestions([]);
       if (!window.__locationAuthFailed) attachClassic(places);
+      // The classic widget only reacts to the next keystroke, so answer this search ourselves
+      fetchOsmSuggestions(text);
     }
   };
 
   const handleInput = (e) => {
     const text = e.target.value;
     onChange(text);
-    if (mode !== 'new' && mode !== 'osm') return;
+    keystrokesRef.current++;
     clearTimeout(debounceRef.current);
-    if (text.trim().length < MIN_CHARS) { requestIdRef.current++; setSuggestions([]); setOpen(false); return; }
+    if (text.trim().length < MIN_CHARS) { cancelLookups(); return; }
+    // No source of our own yet: remember the text in case we end up needing to look it up
+    if (mode !== 'new' && mode !== 'osm') { cancelLookups(); pendingTextRef.current = text.trim(); return; }
     debounceRef.current = setTimeout(() => fetchSuggestions(text.trim()), mode === 'osm' ? OSM_DEBOUNCE_MS : DEBOUNCE_MS);
   };
 
   const selectSuggestion = async (s) => {
-    setOpen(false);
-    setSuggestions([]);
-    requestIdRef.current++;
+    cancelLookups();
     // OpenStreetMap suggestions already carry their full label
     if (!s.prediction) { onChange(s.label || (s.secondary ? `${s.main}, ${s.secondary}` : s.main)); return; }
     // Show the suggestion text right away, then upgrade to the full "Name, Address" label
@@ -274,7 +314,7 @@ export const LocationAutocomplete = ({ value, onChange, placeholder, style, allo
   };
 
   // "Use my current location": browser geolocation, then reverse geocoding through /api/geocode
-  const handleUseCurrentLocation = () => {
+  const handleUseCurrentLocation = async () => {
     setGeoMessage('');
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
       setGeoMessage("This browser can't share its location. Type a location instead.");
@@ -285,31 +325,40 @@ export const LocationAutocomplete = ({ value, onChange, placeholder, style, allo
       setGeoMessage('Location sharing needs a secure (https) connection. Type a location instead.');
       return;
     }
+    cancelLookups();
     setLocating(true);
-    navigator.geolocation.getCurrentPosition(
-      async ({ coords }) => {
-        try {
-          const [place] = await fetchGeocode({ lat: coords.latitude, lon: coords.longitude });
-          if (place?.label) {
-            onChangeRef.current(place.label);
-            setOpen(false); setSuggestions([]);
-          } else {
-            setGeoMessage("We found you, but couldn't name the place. Type a location instead.");
-          }
-        } catch (err) {
-          console.warn('Reverse geocoding failed:', err);
-          setGeoMessage("We found you, but couldn't look up the place name. Try again, or type a location instead.");
-        } finally {
-          setLocating(false);
-        }
-      },
-      (err) => {
-        console.warn('Geolocation failed:', err?.code, err?.message);
-        setGeoMessage(GEO_ERRORS[err?.code] || "Couldn't get your location. Type a location instead.");
-        setLocating(false);
-      },
-      { enableHighAccuracy: false, timeout: 10000, maximumAge: 5 * 60 * 1000 },
-    );
+    const keystrokes = keystrokesRef.current;
+    let coords;
+    try {
+      ({ coords } = await getPosition());
+    } catch (err) {
+      console.warn('Geolocation failed:', err?.code, err?.message);
+      setGeoMessage(GEO_ERRORS[err?.code] || "Couldn't get your location. Type a location instead.");
+      setLocating(false);
+      return;
+    }
+    try {
+      // ~10 m is enough to name the place; don't send more precision than that
+      let places = await fetchGeocode({ lat: Number(coords.latitude.toFixed(4)), lon: Number(coords.longitude.toFixed(4)) });
+      if (keystrokes !== keystrokesRef.current) return; // they typed a location instead
+      if (coords.accuracy > PRECISE_ENOUGH_METERS) {
+        const areas = places.filter((p) => p.kind === 'area');
+        if (areas.length) places = areas;
+      }
+      if (places[0]?.label) {
+        // Fill in the best guess, and offer the others: a map position can't tell which
+        // of several neighboring venues someone is in
+        onChangeRef.current(places[0].label);
+        setNearby(places);
+      } else {
+        setGeoMessage("We found you, but couldn't name the place. Type a location instead.");
+      }
+    } catch (err) {
+      console.warn('Reverse geocoding failed:', err);
+      setGeoMessage("We found you, but couldn't look up the place name. Try again, or type a location instead.");
+    } finally {
+      setLocating(false);
+    }
   };
 
   const handleKeyDown = (e) => {
@@ -380,7 +429,7 @@ export const LocationAutocomplete = ({ value, onChange, placeholder, style, allo
             </li>
           ))}
           <li aria-hidden="true" style={{ padding: '4px 12px 2px', fontSize: '10px', color: '#999', textAlign: 'right' }}>
-            {mode === 'osm' ? '© OpenStreetMap contributors' : 'Powered by Google'}
+            {suggestions[0].prediction ? 'Powered by Google' : '© OpenStreetMap contributors'}
           </li>
         </ul>
       )}
@@ -394,6 +443,30 @@ export const LocationAutocomplete = ({ value, onChange, placeholder, style, allo
           >
             {locating ? 'Finding your location…' : '📍 Use my current location'}
           </button>
+          {nearby.length > 1 && nearby.some((p) => p.label === value) && (
+            <div role="group" aria-label="Places near you" style={{ marginTop: '8px' }}>
+              <p style={{ margin: '0 0 6px', fontSize: '11px', color: '#666' }}>Not quite right? Pick another spot near you:</p>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                {nearby.map((p) => (
+                  <button
+                    key={p.label}
+                    type="button"
+                    title={p.label}
+                    aria-pressed={p.label === value}
+                    onClick={() => onChange(p.label)}
+                    style={{
+                      padding: '6px 10px', borderRadius: '999px', fontSize: '12px', cursor: 'pointer', textAlign: 'left',
+                      border: `1px solid ${p.label === value ? '#222' : '#ddd'}`,
+                      background: p.label === value ? '#222' : '#fff', color: p.label === value ? '#fff' : '#222',
+                    }}
+                  >
+                    {p.main}
+                  </button>
+                ))}
+              </div>
+              <p style={{ margin: '4px 0 0', fontSize: '10px', color: '#999' }}>© OpenStreetMap contributors</p>
+            </div>
+          )}
           {geoMessage && <p role="status" style={{ margin: '4px 0 0', fontSize: '11px', color: '#a33' }}>{geoMessage}</p>}
         </div>
       )}

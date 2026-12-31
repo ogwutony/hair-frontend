@@ -2,9 +2,11 @@
 // field when Google Places is unavailable (no key, key rejected, API not enabled).
 //
 //   GET /api/geocode?q=dallas            -> place suggestions (autocomplete)
-//   GET /api/geocode?lat=32.7&lon=-96.8  -> the place at those coordinates (reverse geocode)
+//   GET /api/geocode?lat=32.7&lon=-96.8  -> places around those coordinates (reverse geocode), best guess first
 //
-// Responds with { results: [{ id, main, secondary, label }] }.
+// Responds with { results: [{ id, main, secondary, label }] }. Reverse results also carry
+// kind: 'place' (a named venue), 'street' or 'area' (the city). They never include the house
+// number of an unnamed address: someone posting from home shouldn't publish where they live.
 //
 // Requests go server-side so the browser never calls OpenStreetMap services directly:
 // that avoids CORS issues and lets us send the identifying User-Agent their usage
@@ -17,6 +19,15 @@ const PHOTON = 'https://photon.komoot.io';
 const NOMINATIM = 'https://nominatim.openstreetmap.org';
 const TIMEOUT_MS = 6000;
 const MAX_RESULTS = 5;
+
+// Reverse lookups
+const NEARBY_RADIUS_KM = 0.25;  // how far to look for named places
+const NEARBY_FEATURES = 40;     // map features to read; most are unnamed addresses
+const NEARBY_PLACES = 4;        // named places offered
+const AT_PLACE_METERS = 60;     // a named place this close is the best guess; otherwise the street is
+// Named map features nobody would tag as the place they're at
+const NOT_A_VENUE_KEYS = new Set(['highway', 'place', 'boundary', 'railway', 'public_transport', 'barrier', 'power', 'man_made', 'route', 'waterway', 'landuse']);
+const NOT_A_VENUE_VALUES = new Set(['parking', 'parking_entrance', 'parking_space', 'bicycle_parking', 'bicycle_rental', 'charging_station', 'atm', 'bench', 'toilets', 'vending_machine', 'waste_basket', 'recycling', 'post_box', 'telephone', 'drinking_water', 'information']);
 
 const fetchJson = async (url) => {
   const controller = new AbortController();
@@ -40,10 +51,13 @@ const unique = (parts) => {
     .filter((p) => p && !seen.has(p.toLowerCase()) && seen.add(p.toLowerCase()));
 };
 
+// Some streets list every name they've had: "Reunion Boulevard;Reunion Boulevard East"
+const firstName = (name) => (name ? String(name).split(';')[0].trim() : '');
+
 // Photon feature -> { main: "Klyde Warren Park", secondary: "2012 Woodall Rodgers Fwy, Dallas, TX, United States" }
 const fromPhoton = (feature) => {
   const p = feature?.properties || {};
-  const street = [p.housenumber, p.street].filter(Boolean).join(' ');
+  const street = [p.housenumber, firstName(p.street)].filter(Boolean).join(' ');
   const main = p.name || street || p.city || p.county || p.state || p.country || '';
   const secondary = unique([p.name ? street : '', p.district, p.city, p.state, p.country])
     .filter((part) => part.toLowerCase() !== main.toLowerCase())
@@ -60,7 +74,7 @@ const fromPhoton = (feature) => {
 const fromNominatim = (place) => {
   if (!place || !place.display_name) return null;
   const a = place.address || {};
-  const main = place.name || [a.house_number, a.road].filter(Boolean).join(' ') || a.city || a.town || a.village || a.state || '';
+  const main = place.name || a.road || a.city || a.town || a.village || a.state || '';
   const secondary = unique([a.city || a.town || a.village, a.state, a.country])
     .filter((part) => part.toLowerCase() !== main.toLowerCase())
     .join(', ');
@@ -82,15 +96,49 @@ const search = async (q) => {
   return dedupe((data.features || []).map(fromPhoton)).slice(0, MAX_RESULTS);
 };
 
+// Meters between two nearby points (flat-earth approximation, fine at this scale)
+const metersBetween = (lat1, lon1, lat2, lon2) => {
+  const perDegree = 111320;
+  return Math.hypot((lat2 - lat1) * perDegree, (lon2 - lon1) * perDegree * Math.cos((lat1 * Math.PI) / 180));
+};
+
+const isVenue = ({ properties: p = {} }) => Boolean(p.name)
+  && !NOT_A_VENUE_KEYS.has(p.osm_key) && !NOT_A_VENUE_VALUES.has(p.osm_value);
+
+// Photon features around a point -> the named places there, then the street, then the city
+const nearbyPlaces = (features, lat, lon) => {
+  const near = features
+    .filter((f) => Array.isArray(f?.geometry?.coordinates))
+    .map((f) => ({ ...f, meters: metersBetween(lat, lon, f.geometry.coordinates[1], f.geometry.coordinates[0]) }))
+    .sort((a, b) => a.meters - b.meters);
+  const make = (kind, properties) => {
+    const place = fromPhoton({ properties });
+    return place && { ...place, kind };
+  };
+
+  const venues = near.filter(isVenue);
+  const places = dedupe(venues.map((f) => make('place', f.properties))).slice(0, NEARBY_PLACES);
+
+  const onStreet = near.map((f) => f.properties).find((p) => p.street || (p.osm_key === 'highway' && p.type === 'street'));
+  const street = onStreet && make('street', {
+    name: firstName(onStreet.street || onStreet.name), city: onStreet.city, state: onStreet.state, country: onStreet.country,
+  });
+  const inCity = near.map((f) => f.properties).find((p) => p.city);
+  const area = inCity && make('area', { city: inCity.city, state: inCity.state, country: inCity.country });
+
+  const atPlace = venues.length > 0 && venues[0].meters <= AT_PLACE_METERS;
+  return dedupe(atPlace ? [...places, street, area] : [street, ...places, area]);
+};
+
 const reverse = async (lat, lon) => {
   try {
-    const data = await fetchJson(`${PHOTON}/reverse?lat=${lat}&lon=${lon}&limit=1&lang=en`);
-    const results = dedupe((data.features || []).map(fromPhoton));
-    if (results.length) return results.slice(0, 1);
+    const data = await fetchJson(`${PHOTON}/reverse?lat=${lat}&lon=${lon}&radius=${NEARBY_RADIUS_KM}&limit=${NEARBY_FEATURES}&lang=en`);
+    const results = nearbyPlaces(data.features || [], Number(lat), Number(lon));
+    if (results.length) return results;
   } catch (err) {
     console.warn('Photon reverse lookup failed, trying Nominatim:', err.message);
   }
-  const place = await fetchJson(`${NOMINATIM}/reverse?format=jsonv2&lat=${lat}&lon=${lon}&zoom=16&addressdetails=1`);
+  const place = await fetchJson(`${NOMINATIM}/reverse?format=jsonv2&lat=${lat}&lon=${lon}&zoom=18&addressdetails=1`);
   return dedupe([fromNominatim(place)]);
 };
 
@@ -114,8 +162,8 @@ module.exports = async (req, res) => {
 
   try {
     if (hasCoords) {
-      // Round to ~100 m: enough to name the place, better cache hits, less precise location in logs
-      const results = await reverse(lat.toFixed(3), lon.toFixed(3));
+      // Round to ~10 m: enough to tell neighboring venues apart, and still cacheable
+      const results = await reverse(lat.toFixed(4), lon.toFixed(4));
       return send(res, 200, { results }, 86400);
     }
     if (q.length < 2) return send(res, 400, { error: 'Pass q (at least 2 characters) or lat and lon.' });
